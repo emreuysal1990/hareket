@@ -190,7 +190,7 @@ select{width:100%;min-width:0;appearance:none;-webkit-appearance:none;background
     <p><b>Açılış:</b> maçın iddaa bülteninde ilk görüldüğü oran. Bülten 20 dakikada bir kontrol edilir.</p>
     <p><b>Güncel:</b> en son çekilen oran. <b>Kapanış:</b> maç başlamadan önceki son oran.</p>
     <p><b>Kaydettiğim an:</b> "Bu anı kaydet" ile bu cihazda sakladığın oranlar.</p>
-    <p><b>Nesine ve bayiler:</b> standart iddaa oranı. <b>iddaa.com:</b> iddaa'nın kendi sitesindeki oran; <span class="king">♛ Kral Oran</span> işaretli maçlarda biraz daha yüksek.</p>
+    <p><b>Nesine ve bayiler:</b> standart iddaa oranı. <b>iddaa.com:</b> iddaa'nın kendi sitesindeki Kral Oran; genelde bayi oranından %2-3 yüksek.</p>
     <p>Yüzde = (yeni oran − eski oran) ÷ eski oran. Oranlar iddaa.com'un herkese açık bülten verisinden alınır; kişisel kullanım içindir.</p>
     <p id="srcNote"></p>
   </footer>
@@ -571,7 +571,7 @@ select{width:100%;min-width:0;appearance:none;-webkit-appearance:none;background
       return `<article class="row ${dirCls}" data-id="${esc(it.id)}">
         <button class="row-main" type="button" aria-expanded="${isOpen}">
           <span class="rank">${i + 1}</span>
-          <span class="meta">${esc(when(ev.d))} · ${esc(ev.ln || 'Lig bilinmiyor')}${ev.k ? ' · <span class="king">♛ Kral Oran</span>' : ''}</span>
+          <span class="meta">${esc(when(ev.d))} · ${esc(ev.ln || 'Lig bilinmiyor')}</span>
           <span class="big"><span class="pct">${best.pct < 0 ? '▼' : '▲'} ${pctTxt(best.pct).replace(/^[+−]/, '')}</span>${ev.mbc ? `<span class="nb">MBS ${esc(ev.mbc)}</span>` : ''}</span>
           <span class="teams">${esc(ev.h)} – ${esc(ev.a)}</span>
           <span class="line3">
