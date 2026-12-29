@@ -77,6 +77,15 @@ select{width:100%;min-width:0;appearance:none;-webkit-appearance:none;background
 .chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 14px;font-weight:600;font-size:14px;cursor:pointer;min-width:44px}
 .chip[aria-pressed="true"]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
 
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-block:0 12px}
+.search{flex:1 1 200px;min-width:0;position:relative}
+.search input{width:100%;font:inherit;font-size:15px;padding:9px 34px 9px 34px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
+.search input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--muted);pointer-events:none}
+.search .clr{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--muted);font-size:18px;line-height:1;padding:6px 8px;cursor:pointer;border-radius:6px}
+.seg.sort{flex:0 1 auto}
+.seg.sort button{flex:0 0 auto;padding:7px 10px}
+.row.flat .pct{color:var(--muted)}
 .listhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding-block:6px 10px;border-top:1px solid var(--line)}
 .listhead h2{margin:0;font:700 22px/1.1 var(--f-display);letter-spacing:.2px;min-width:0}
 .listhead span{font-size:13px;color:var(--muted);white-space:nowrap}
@@ -216,6 +225,17 @@ button.out.sec{border-color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--acc
   </section>
 
   <div class="listhead"><h2 id="listTitle">En çok düşen</h2><span id="listCount"></span></div>
+  <div class="tools">
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      <input id="q" type="search" placeholder="Takım ya da lig ara" aria-label="Takım ya da lig ara" autocomplete="off" enterkeyhint="search">
+      <button type="button" class="clr" id="qClr" aria-label="Aramayı temizle" hidden>×</button>
+    </div>
+    <div class="seg sort" role="group" aria-label="Sıralama" id="segSort">
+      <button type="button" data-v="chg">Değişime göre</button>
+      <button type="button" data-v="time">Saate göre</button>
+    </div>
+  </div>
   <main class="list" id="list"></main>
   <button class="btn more" id="btnMore" type="button" hidden>Daha fazla göster</button>
 
@@ -314,9 +334,12 @@ button.out.sec{border-color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--acc
   }
 
   // ---------- Durum ----------
-  const DEF = { mode: 'ag', dir: 'down', type: 'w', market: '1_1_', outs: null, league: 'all', when: 'all', day: 'son', minOdd: 1 };
+  const DEF = { mode: 'ag', dir: 'down', type: 'w', market: '1_1_', outs: null, league: 'all', when: 'all', day: 'son', minOdd: 1, sort: 'chg' };
   const ui = Object.assign({}, DEF, LS.get('oh2.ui', {}));
   let limit = 30;
+  let Q = '';
+  // Türkçe harfleri sadeleştirip karşılaştır
+  const sade = (t) => String(t || '').toLocaleLowerCase('tr').replace(/[çğıöşüâî]/g, (c) => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i' })[c]).replace(/\s+/g, ' ').trim();
   let MAIN = null, DEMO = false, NOW = Date.now();
   let DETAIL = null, detailLoading = null;
   let INDEX = null;
@@ -441,8 +464,12 @@ button.out.sec{border-color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--acc
   function rows(items) {
     const outs = (ui.outs && ui.outs.length) ? ui.outs : outcomesOf(items, ui.market);
     const res = [];
+    const q = sade(Q);
+    // Aramada ya da saate göre sıralamada oranı değişmeyen maçlar da listelenir
+    const hepsi = !!q || ui.sort === 'time';
     for (const it of items) {
       if (ui.league !== 'all' && it.ev.ln !== ui.league) continue;
+      if (q && !sade(`${it.ev.h} ${it.ev.a} ${it.ev.ln || ''}`).includes(q)) continue;
       const moves = outs.map((n) => pair(it, ui.market, n)).filter(Boolean);
       if (!moves.length) continue;
       let best = null;
@@ -450,9 +477,13 @@ button.out.sec{border-color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--acc
         if (Math.max(m.from, m.to) < ui.minOdd) continue;
         if (ui.dir === 'down' ? m.pct < -0.05 && (!best || m.pct < best.pct) : m.pct > 0.05 && (!best || m.pct > best.pct)) best = m;
       }
+      if (!best && hepsi) {
+        for (const m of moves) if (Math.max(m.from, m.to) >= ui.minOdd && (!best || Math.abs(m.pct) > Math.abs(best.pct))) best = m;
+      }
       if (best) res.push({ it, best, moves });
     }
-    res.sort((a, b) => (ui.dir === 'down' ? a.best.pct - b.best.pct : b.best.pct - a.best.pct));
+    if (ui.sort === 'time') res.sort((a, b) => Date.parse(a.it.ev.d) - Date.parse(b.it.ev.d) || a.it.ev.h.localeCompare(b.it.ev.h, 'tr'));
+    else res.sort((a, b) => (ui.dir === 'down' ? a.best.pct - b.best.pct : b.best.pct - a.best.pct));
     return res;
   }
 
@@ -725,6 +756,7 @@ button.out.sec{border-color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--acc
   function render() {
     NOW = Date.now();
     document.querySelectorAll('#segMode button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === ui.mode)));
+    document.querySelectorAll('#segSort button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === ui.sort)));
     document.querySelectorAll('#segDir button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === ui.dir)));
     document.querySelectorAll('#segType button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === ui.type)));
     $('#selMinOdd').value = String(ui.minOdd);
@@ -805,7 +837,7 @@ button.out.sec{border-color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--acc
     // Liste başlığı
     const typeTxt = ui.type === 'w' ? 'bayi' : 'iddaa.com';
     const modeTxt = { ag: 'Açılış → Güncel', ak: 'Açılış → Kapanış', kg: 'Kayıtlı an → Güncel' }[ui.mode];
-    $('#listTitle').textContent = `${ui.dir === 'down' ? 'En çok düşen' : 'En çok yükselen'} · ${marketName(ui.market)}`;
+    $('#listTitle').textContent = Q ? `“${Q}” araması · ${marketName(ui.market)}` : ui.sort === 'time' ? `Saate göre · ${marketName(ui.market)}` : `${ui.dir === 'down' ? 'En çok düşen' : 'En çok yükselen'} · ${marketName(ui.market)}`;
     const list = $('#list');
     if (ui.mode === 'kg' && !SAVED) {
       list.innerHTML = '<div class="empty">Henüz bir an kaydetmedin. Üstteki <b>Bu anı kaydet</b> düğmesiyle şu anki oranları sakla. Yeni oranlar geldikçe fark burada görünür.</div>';
@@ -825,7 +857,8 @@ button.out.sec{border-color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--acc
     $('#listCount').textContent = all.length ? `${all.length} maç · ${modeTxt} · ${typeTxt}` : '';
     if (!all.length) {
       let msg = ui.dir === 'down' ? 'Bu seçimlerle oranı düşen maç yok.' : 'Bu seçimlerle oranı yükselen maç yok.';
-      if (!items.length) msg = ui.mode === 'ak' ? 'Bu gün için başlamış maç yok.' : 'Bu zaman aralığında bültende maç yok.';
+      if (Q) msg = `“${esc(Q)}” ile eşleşen maç yok. Lig ya da maç zamanı filtresi açıksa onu da kontrol et.`;
+      else if (!items.length) msg = ui.mode === 'ak' ? 'Bu gün için başlamış maç yok.' : 'Bu zaman aralığında bültende maç yok.';
       else if (ui.mode === 'kg' && SAVED && SAVED.dataAt === MAIN.guncelleme) msg = 'Kaydettiğin andan beri yeni oran çekilmedi. Bir sonraki çekimden sonra fark burada görünür.';
       else if (ui.mode === 'ag') msg += ' Yeni açılan maçlarda oranlar henüz değişmemiş olabilir.';
       if (ui.minOdd > 1) msg += ' "En düşük oran" filtresini gevşetmeyi dene.';
@@ -833,7 +866,7 @@ button.out.sec{border-color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--acc
       $('#btnMore').hidden = true; return;
     }
     let ozet = '';
-    if (ui.mode === 'ak') {
+    if (ui.mode === 'ak' && !Q && ui.sort !== 'time') {
       let k = 0, m = 0, kazanc = 0, bekl = 0;
       for (const { it, best } of all) { const t = tuttu(it.ev.s, ui.market, best.n); if (t == null) continue; m++; bekl += 1 / best.to; if (t) { k++; kazanc += best.to; } }
       const sonucsuz = all.length - m;
@@ -842,14 +875,14 @@ button.out.sec{border-color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--acc
     }
     list.innerHTML = ozet + all.slice(0, limit).map(({ it, best, moves }, i) => {
       const ev = it.ev;
-      const dirCls = best.pct < 0 ? 'down' : 'up';
+      const dirCls = Math.abs(best.pct) < 0.05 ? 'flat' : best.pct < 0 ? 'down' : 'up';
       const others = moves.filter((m) => m.n !== best.n).slice(0, 8).map((m) => `<span>${esc(m.n)} <span class="${cls(m.pct)}">${pctTxt(m.pct)}</span></span>`).join('');
       const isOpen = open.has(it.id);
       return `<article class="row ${dirCls}" data-id="${esc(it.id)}">
         <button class="row-main" type="button" aria-expanded="${isOpen}">
           <span class="rank">${i + 1}</span>
           <span class="meta">${esc(when(ev.d))} · ${esc(ev.ln || 'Lig bilinmiyor')}</span>
-          <span class="big"><span class="pct">${best.pct < 0 ? '▼' : '▲'} ${pctTxt(best.pct).replace(/^[+−]/, '')}</span>${ev.mbc ? `<span class="nb">MBS ${esc(ev.mbc)}</span>` : ''}</span>
+          <span class="big"><span class="pct">${dirCls === 'flat' ? 'Değişmedi' : (best.pct < 0 ? '▼ ' : '▲ ') + pctTxt(best.pct).replace(/^[+−]/, '')}</span>${ev.mbc ? `<span class="nb">MBS ${esc(ev.mbc)}</span>` : ''}</span>
           <span class="teams">${esc(ev.h)} – ${esc(ev.a)}${ev.s ? ` <span class="res">${ev.s[0]}-${ev.s[1]}${ev.s[2] != null ? ` (${ev.s[2]}-${ev.s[3]})` : ''}</span>` : ''}</span>
           <span class="line3">
             <span class="pick"><span class="tag">${esc(best.n)}</span><span class="odds">${odd(best.from)} → ${odd(best.to)}</span>${(() => { const t = ev.s ? tuttu(ev.s, ui.market, best.n) : null; return t == null ? '' : t ? '<span class="hit">✓ tuttu</span>' : '<span class="miss">✗ tutmadı</span>'; })()}</span>
@@ -878,6 +911,14 @@ button.out.sec{border-color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--acc
   const segHandler = (key) => (e) => { const b = e.target.closest('button'); if (!b) return; ui[key] = b.dataset.v; limit = 30; saveUi(); render(); };
   $('#segMode').addEventListener('click', segHandler('mode'));
   $('#segDir').addEventListener('click', segHandler('dir'));
+  $('#segSort').addEventListener('click', segHandler('sort'));
+  let qT = 0;
+  $('#q').addEventListener('input', (e) => {
+    $('#qClr').hidden = !e.target.value;
+    clearTimeout(qT);
+    qT = setTimeout(() => { Q = e.target.value.trim(); limit = 30; render(); }, 180);
+  });
+  $('#qClr').addEventListener('click', () => { $('#q').value = ''; $('#qClr').hidden = true; Q = ''; limit = 30; render(); $('#q').focus(); });
   $('#segType').addEventListener('click', segHandler('type'));
   $('#selMarket').addEventListener('change', (e) => {
     ui.market = e.target.value; ui.outs = null; limit = 30; saveUi();
