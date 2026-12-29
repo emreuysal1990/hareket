@@ -1,0 +1,11 @@
+{
+  "detayCek": true,
+  "detayLimit": 250,
+  "detayAralikDk": 180,
+  "detayMacOncesiDk": 120,
+  "detayBeklemeMs": 120,
+  "gecmisPazarlar": ["1_1_", "2_101_2.5", "2_89_", "2_92_"],
+  "gecmisNokta": 30,
+  "macSonrasiTutSaat": 36,
+  "arsivGecikmeDk": 5
+}

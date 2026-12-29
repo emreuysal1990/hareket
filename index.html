@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Oran Hareketleri</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Düzen: bülten panosu. Üstte durum şeridi, altında karşılaştırma kontrolleri, sonra hareket büyüklüğüne göre sıralı maç satırları. */
+:root{
+  --bg:#edf1f4; --surface:#ffffff; --raised:#f5f7f9; --ink:#13222e; --muted:#5a6a77; --line:#d5dde4;
+  --accent:#1d4e89; --accent-ink:#ffffff;
+  --down:#0a776b; --down-bg:#dff2ee; --up:#a65108; --up-bg:#fbecd9;
+  --note-bg:#fff4d6; --note-ink:#5f4700; --err-bg:#fde4e1; --err-ink:#8a1c10; --king:#8a5a00;
+  --f-display:"Barlow Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0d151c; --surface:#142029; --raised:#1a2833; --ink:#e4ecf2; --muted:#91a2af; --line:#26353f;
+    --accent:#8bb8e8; --accent-ink:#0d1b29;
+    --down:#4cd0bf; --down-bg:#123a36; --up:#f3a75b; --up-bg:#3d2a14;
+    --note-bg:#3a3014; --note-ink:#f1dc9a; --err-bg:#3d1914; --err-ink:#f6b3a8; --king:#e8c06a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0d151c; --surface:#142029; --raised:#1a2833; --ink:#e4ecf2; --muted:#91a2af; --line:#26353f;
+  --accent:#8bb8e8; --accent-ink:#0d1b29;
+  --down:#4cd0bf; --down-bg:#123a36; --up:#f3a75b; --up-bg:#3d2a14;
+  --note-bg:#3a3014; --note-ink:#f1dc9a; --err-bg:#3d1914; --err-ink:#f6b3a8; --king:#e8c06a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--f-body);
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+[hidden]{display:none!important}
+.wrap{max-width:900px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.top{padding-block:20px 8px;display:grid;gap:10px}
+.top h1{margin:0;font:700 34px/1 var(--f-display);letter-spacing:.3px;text-wrap:balance}
+.top h1 small{display:block;font:500 13px/1.3 var(--f-body);color:var(--muted);letter-spacing:0;margin-top:6px}
+.status{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.status b{color:var(--ink);font-weight:600}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:9px 14px;font-weight:600;font-size:14px;cursor:pointer}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.btn.small{padding:6px 10px;font-size:13px}
+.btn:disabled{opacity:.55;cursor:default}
+.note{background:var(--note-bg);color:var(--note-ink);border-radius:10px;padding:10px 12px;font-size:14px}
+.note.err{background:var(--err-bg);color:var(--err-ink)}
+.note b{font-weight:600}
+
+.controls{display:grid;gap:12px;padding-block:14px 16px}
+.field{display:grid;gap:6px;min-width:0}
+.lbl{font-size:11.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.seg{display:flex;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+.seg button{flex:1 1 0;min-width:0;border:0;background:transparent;border-radius:7px;padding:8px 6px;font-size:13.5px;font-weight:500;line-height:1.2;color:var(--muted);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.seg.dir button[data-v="down"][aria-pressed="true"]{background:var(--down);color:var(--surface)}
+.seg.dir button[data-v="up"][aria-pressed="true"]{background:var(--up);color:var(--surface)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.grid .wide{grid-column:1 / -1}
+select{width:100%;min-width:0;appearance:none;-webkit-appearance:none;background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23889' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 12px center;
+  border:1px solid var(--line);border-radius:9px;padding:9px 30px 9px 12px;font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 14px;font-weight:600;font-size:14px;cursor:pointer;min-width:44px}
+.chip[aria-pressed="true"]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+
+.listhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding-block:6px 10px;border-top:1px solid var(--line)}
+.listhead h2{margin:0;font:700 22px/1.1 var(--f-display);letter-spacing:.2px;min-width:0}
+.listhead span{font-size:13px;color:var(--muted);white-space:nowrap}
+.list{display:grid;gap:10px}
+.row{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.row-main{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;width:100%;text-align:left;background:transparent;border:0;padding:12px 14px;cursor:pointer}
+.rank{grid-row:1 / span 3;align-self:start;font:700 20px/1 var(--f-display);color:var(--muted);min-width:22px;font-variant-numeric:tabular-nums;padding-top:2px}
+.meta{font-size:12.5px;color:var(--muted);min-width:0}
+.king{color:var(--king);font-weight:600}
+.teams{grid-column:2;font-weight:600;font-size:15.5px;min-width:0;overflow-wrap:anywhere}
+.big{grid-column:3;grid-row:1 / span 2;justify-self:end;text-align:right}
+.pct{display:inline-block;font:700 24px/1 var(--f-display);padding:4px 8px;border-radius:7px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.down .pct{color:var(--down);background:var(--down-bg)}
+.up .pct{color:var(--up);background:var(--up-bg)}
+.line3{grid-column:2 / span 2;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-width:0}
+.pick{display:inline-flex;align-items:center;gap:8px;font-size:14px;min-width:0}
+.tag{font-weight:700;font-size:12.5px;border:1.5px solid currentColor;border-radius:5px;padding:0 6px;line-height:18px;white-space:nowrap}
+.odds{font-family:var(--f-mono);font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.spark{width:84px;height:26px;display:block}
+.down .spark{color:var(--down)} .up .spark{color:var(--up)}
+.others{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.d{color:var(--down)} .u{color:var(--up)} .z{color:var(--muted)}
+.nb{display:block;font-size:12px;color:var(--muted);margin-top:4px}
+
+.detail{border-top:1px solid var(--line);background:var(--raised);padding:10px 14px 14px;display:grid;gap:10px}
+.detail p{margin:0;font-size:12.5px;color:var(--muted)}
+.mkt{display:grid;gap:4px}
+.mkt h4{margin:0;font-size:12.5px;font-weight:600}
+.outs{display:flex;flex-wrap:wrap;gap:6px}
+.out{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:12.5px;font-variant-numeric:tabular-nums;display:grid;gap:1px;min-width:0}
+.out .n{font-weight:600}
+.out .ft{font-family:var(--f-mono);font-size:12px}
+.out .p{font-weight:600;font-size:12px}
+
+.empty{background:var(--surface);border:1px dashed var(--line);border-radius:12px;padding:22px 16px;text-align:center;color:var(--muted)}
+.more{display:block;margin:14px auto 0}
+.foot{padding-block:28px 40px;color:var(--muted);font-size:13px;display:grid;gap:6px;max-width:70ch}
+.foot h3{margin:0 0 2px;font:700 18px/1.2 var(--f-display);color:var(--ink)}
+.foot p{margin:0}
+
+.sheet-bg{position:fixed;inset:0;background:rgba(5,12,18,.45);z-index:20}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:var(--surface);border-radius:16px 16px 0 0;max-height:88vh;overflow:auto;
+  padding:18px max(16px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));box-shadow:0 -8px 30px rgba(0,0,0,.18)}
+.sheet-in{max-width:560px;margin:0 auto;display:grid;gap:12px}
+.sheet h2{margin:0;font:700 24px/1.1 var(--f-display)}
+.sheet p{margin:0;font-size:13.5px;color:var(--muted)}
+.sheet input{width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 12px;background:var(--raised);font-size:14px;min-width:0}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:30;background:var(--ink);color:var(--bg);
+  padding:10px 16px;border-radius:10px;font-size:14px;max-width:calc(100% - 32px);box-shadow:0 6px 20px rgba(0,0,0,.25)}
+@media (prefers-reduced-motion: no-preference){ .row{transition:border-color .15s} .row:hover{border-color:var(--muted)} }
+@media (max-width:420px){ .top h1{font-size:30px} .pct{font-size:21px} .seg button{font-size:12.5px;padding:8px 4px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Oran Hareketleri<small>iddaa bülteninde açılıştan bu yana en çok düşen ve yükselen oranlar</small></h1>
+    <div class="status" id="status">Oranlar yükleniyor…</div>
+    <div class="actions">
+      <button class="btn primary" id="btnSave" type="button">Bu anı kaydet</button>
+      <button class="btn" id="btnRefresh" type="button">Şimdi güncelle</button>
+      <button class="btn" id="btnSettings" type="button">Ayarlar</button>
+    </div>
+    <div class="note" id="banner" hidden></div>
+  </header>
+
+  <section class="controls" aria-label="Karşılaştırma seçenekleri">
+    <div class="field">
+      <span class="lbl" id="l-mode">Karşılaştır</span>
+      <div class="seg" role="group" aria-labelledby="l-mode" id="segMode">
+        <button type="button" data-v="ag">Açılış → Güncel</button>
+        <button type="button" data-v="ak">Açılış → Kapanış</button>
+        <button type="button" data-v="kg">Kaydettiğim an → Güncel</button>
+      </div>
+    </div>
+    <div class="two">
+      <div class="field">
+        <span class="lbl" id="l-dir">Sırala</span>
+        <div class="seg dir" role="group" aria-labelledby="l-dir" id="segDir">
+          <button type="button" data-v="down">▼ En çok düşen</button>
+          <button type="button" data-v="up">▲ En çok yükselen</button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="lbl" id="l-type">Oran</span>
+        <div class="seg" role="group" aria-labelledby="l-type" id="segType">
+          <button type="button" data-v="w">Nesine ve bayiler</button>
+          <button type="button" data-v="o">iddaa.com</button>
+        </div>
+      </div>
+    </div>
+    <div class="grid">
+      <label class="field wide"><span class="lbl">Pazar</span><select id="selMarket"></select></label>
+      <label class="field"><span class="lbl">Lig</span><select id="selLeague"></select></label>
+      <label class="field"><span class="lbl" id="lblWhen">Maç zamanı</span><select id="selWhen"></select></label>
+      <label class="field"><span class="lbl">En düşük oran</span>
+        <select id="selMinOdd"><option value="1">Hepsi</option><option value="1.3">1,30 ve üstü</option><option value="1.5">1,50 ve üstü</option><option value="1.8">1,80 ve üstü</option><option value="2.5">2,50 ve üstü</option></select></label>
+    </div>
+    <div class="field">
+      <span class="lbl" id="l-out">Sonuç</span>
+      <div class="chips" role="group" aria-labelledby="l-out" id="chips"></div>
+    </div>
+  </section>
+
+  <div class="listhead"><h2 id="listTitle">En çok düşen</h2><span id="listCount"></span></div>
+  <main class="list" id="list"></main>
+  <button class="btn more" id="btnMore" type="button" hidden>Daha fazla göster</button>
+
+  <footer class="foot">
+    <h3>Nasıl okunur</h3>
+    <p><b>Açılış:</b> maçın iddaa bülteninde ilk görüldüğü oran. Bülten 20 dakikada bir kontrol edilir.</p>
+    <p><b>Güncel:</b> en son çekilen oran. <b>Kapanış:</b> maç başlamadan önceki son oran.</p>
+    <p><b>Kaydettiğim an:</b> "Bu anı kaydet" ile bu cihazda sakladığın oranlar.</p>
+    <p><b>Nesine ve bayiler:</b> standart iddaa oranı. <b>iddaa.com:</b> iddaa'nın kendi sitesindeki oran; <span class="king">♛ Kral Oran</span> işaretli maçlarda biraz daha yüksek.</p>
+    <p>Yüzde = (yeni oran − eski oran) ÷ eski oran. Oranlar iddaa.com'un herkese açık bülten verisinden alınır; kişisel kullanım içindir.</p>
+    <p id="srcNote"></p>
+  </footer>
+</div>
+
+<div class="sheet-bg" id="sheetBg" hidden></div>
+<section class="sheet" id="sheet" hidden aria-labelledby="sheetTitle" role="dialog">
+  <div class="sheet-in">
+    <h2 id="sheetTitle">Ayarlar</h2>
+    <p>"Şimdi güncelle" düğmesi GitHub'daki oran çekme görevini hemen başlatır. Bunun için yalnızca bu depoya yetkili bir GitHub token gerekir. Token sadece bu cihazda saklanır.</p>
+    <p>Token oluşturma: GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token. Repository access: yalnızca bu depo. Permissions → Actions: Read and write.</p>
+    <label class="field"><span class="lbl">GitHub token</span><input id="ghToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+    <label class="field"><span class="lbl">Depo (kullanıcı/depo)</span><input id="ghRepo" type="text" autocomplete="off" spellcheck="false" placeholder="emreuysal1990/hareket"></label>
+    <div class="actions">
+      <button class="btn primary" id="btnSetSave" type="button">Kaydet</button>
+      <button class="btn" id="btnSetClear" type="button">Token'ı sil</button>
+      <button class="btn" id="btnClearMoment" type="button">Kayıtlı anı sil</button>
+      <button class="btn" id="btnSetClose" type="button">Kapat</button>
+    </div>
+  </div>
+</section>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const LS = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+    del(k) { try { localStorage.removeItem(k); } catch {} },
+  };
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const nf2 = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const nf1 = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const odd = (n) => (n == null ? '–' : nf2.format(n));
+  const pctTxt = (p) => (p > 0.049 ? '+' : p < -0.049 ? '−' : '') + nf1.format(Math.abs(p)) + '%';
+  const cls = (p) => (p < -0.049 ? 'd' : p > 0.049 ? 'u' : 'z');
+  const dtFmt = new Intl.DateTimeFormat('tr-TR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
+  const when = (iso) => {
+    if (!iso) return '–';
+    const p = Object.fromEntries(dtFmt.formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+    return `${p.weekday} ${p.day} ${p.month} ${p.hour}:${p.minute}`;
+  };
+  const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const dayKey = (ms) => dayFmt.format(new Date(ms));
+  const dayLabel = (key) => { const [y, m, d] = key.split('-').map(Number); return new Intl.DateTimeFormat('tr-TR', { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d))); };
+  const ago = (iso) => {
+    if (!iso) return '';
+    const m = Math.round((Date.now() - new Date(iso)) / 60000);
+    if (m < 1) return 'az önce';
+    if (m < 60) return m + ' dk önce';
+    const h = Math.round(m / 60);
+    return h < 48 ? h + ' saat önce' : Math.round(h / 24) + ' gün önce';
+  };
+
+  // ---------- Kaynak ----------
+  const qs = new URLSearchParams(location.search);
+  function repoGuess() {
+    const h = location.hostname;
+    if (h.endsWith('.github.io')) {
+      const owner = h.split('.')[0];
+      const seg = location.pathname.split('/').filter(Boolean)[0];
+      if (seg && !/\.html?$/.test(seg)) return owner + '/' + seg;
+    }
+    return 'emreuysal1990/hareket';
+  }
+  const REPO = repoGuess();
+  const BASE = qs.get('veri') || `https://raw.githubusercontent.com/${REPO}/veri/`;
+
+  async function getJson(file, bust) {
+    const r = await fetch(BASE + file + (bust ? (file.includes('?') ? '&' : '?') + 't=' + Math.floor(Date.now() / 60000) : ''), { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }
+
+  // ---------- Durum ----------
+  const DEF = { mode: 'ag', dir: 'down', type: 'w', market: '1_1_', outs: null, league: 'all', when: 'all', day: 'son', minOdd: 1 };
+  const ui = Object.assign({}, DEF, LS.get('oh2.ui', {}));
+  let limit = 30;
+  let MAIN = null, DEMO = false, NOW = Date.now();
+  let DETAIL = null, detailLoading = null;
+  let INDEX = null;
+  const ARCH = {}; // gun -> {events}, gun+'-detay' -> {events}
+  let SAVED = LS.get('oh2.kayit', null);
+  const open = new Set();
+
+  async function loadMain(silent) {
+    try {
+      const d = await getJson('oranlar.json', true);
+      if (!d || !d.events) throw new Error('Biçim hatalı');
+      const changed = !MAIN || DEMO || MAIN.guncelleme !== d.guncelleme;
+      MAIN = d; DEMO = false;
+      if (changed) DETAIL = null;
+      return changed;
+    } catch (e) {
+      if (MAIN && !DEMO) { if (!silent) toast('Oranlar yenilenemedi. Bağlantını kontrol et.'); return false; }
+      MAIN = makeDemo(); DEMO = true;
+      return true;
+    }
+  }
+  async function loadIndex() {
+    if (DEMO) { INDEX = { gunler: {} }; return; }
+    try { INDEX = await getJson('arsiv/dizin.json', true); } catch { INDEX = { gunler: {} }; }
+  }
+  function ensureDetail() {
+    if (DETAIL || DEMO) return Promise.resolve();
+    if (!detailLoading) detailLoading = getJson('detay.json', true).then((d) => { DETAIL = d; }).catch(() => { DETAIL = { events: {} }; toast('Maç detayı pazarları yüklenemedi.'); }).finally(() => { detailLoading = null; });
+    return detailLoading;
+  }
+  async function ensureArch(key) {
+    if (ARCH[key] || DEMO) return;
+    try { ARCH[key] = await getJson(`arsiv/${key}.json`); } catch { ARCH[key] = { events: {} }; }
+  }
+
+  // ---------- Pazarlar ----------
+  const ORDER = ['1_1', '2_92', '2_101', '2_89', '2_88', '2_36', '2_90', '2_7', '2_698', '2_700', '2_4', '2_91', '2_60', '2_100'];
+  const splitKey = (pk) => { const a = pk.split('_'); return { ts: a[0] + '_' + a[1], sov: a.slice(2).join('_') }; };
+  const sovTxt = (s) => (s === '' ? '' : String(s).replace('.', ','));
+  function marketName(pk) {
+    const { ts, sov } = splitKey(pk);
+    let n = (MAIN && MAIN.mk && MAIN.mk[ts]) || ts;
+    if (n.includes('{0}')) n = n.replace('{0}', sovTxt(sov));
+    else if (sov !== '') n += ' (' + sovTxt(sov) + ')';
+    return n;
+  }
+  function marketRank(pk) {
+    const { ts, sov } = splitKey(pk);
+    const i = ORDER.indexOf(ts);
+    return (i < 0 ? 100 : i) * 1000 + (Number(sov) || 0) * 10 + 500;
+  }
+  let DET_KEYS = new Map();
+  const isDetailMarket = (pk) => DET_KEYS.has(pk) || !!(MAIN && MAIN.detayPazar && MAIN.detayPazar[pk]);
+
+  // Sonuç kaydından değer: canlı [oO,oW,oT,cO,cW,cT,h], arşiv [oO,oW,cO,cW]
+  const vIdx = () => (ui.type === 'w' ? 1 : 0);
+  function fromTo(rec) {
+    const w = ui.type === 'w';
+    const live = rec.length > 4;
+    const fO = rec[0], fW = rec[1];
+    const tO = live ? rec[3] : rec[2], tW = live ? rec[4] : rec[3];
+    return [w ? (fW ?? fO) : (fO ?? fW), w ? (tW ?? tO) : (tO ?? tW)];
+  }
+
+  // ---------- Hangi maçlar ----------
+  function pool() {
+    // Döner: [{id, ev, m (pazarlar), det (detay pazarları)}]
+    const out = [];
+    const detOf = (src, id) => (src && src.events && src.events[id] ? src.events[id].m : null);
+    if (ui.mode === 'ak') {
+      if (ui.day === 'son') {
+        for (const [id, ev] of Object.entries(MAIN.events)) if (Date.parse(ev.d) <= NOW) out.push({ id, ev, m: ev.m, det: detOf(DETAIL, id) });
+      } else {
+        const a = ARCH[ui.day], ad = ARCH[ui.day + '-detay'];
+        if (a) for (const [id, ev] of Object.entries(a.events)) out.push({ id, ev, m: ev.m, det: detOf(ad, id) });
+      }
+    } else {
+      for (const [id, ev] of Object.entries(MAIN.events)) {
+        const d = Date.parse(ev.d);
+        if (d <= NOW) continue;
+        if (ui.when === '6h' && d - NOW > 6 * 3600e3) continue;
+        if (ui.when === 'today' && dayKey(d) !== dayKey(NOW)) continue;
+        if (ui.when === 'tomorrow' && dayKey(d) !== dayKey(NOW + 86400e3)) continue;
+        out.push({ id, ev, m: ev.m, det: detOf(DETAIL, id) });
+      }
+    }
+    return out;
+  }
+  const recOf = (it, pk, n) => (it.m && it.m[pk] && it.m[pk][n]) || (it.det && it.det[pk] && it.det[pk][n]) || null;
+
+  function pair(it, pk, n) {
+    const rec = recOf(it, pk, n);
+    if (!rec) return null;
+    let [from, to] = fromTo(rec);
+    if (ui.mode === 'kg') {
+      const s = SAVED && SAVED.v && SAVED.v[it.id] && SAVED.v[it.id][pk] && SAVED.v[it.id][pk][n];
+      if (!s) return null;
+      from = ui.type === 'w' ? (s[1] ?? s[0]) : (s[0] ?? s[1]);
+    }
+    if (from == null || to == null) return null;
+    return { n, from, to, pct: ((to - from) / from) * 100, rec };
+  }
+
+  // Sonuçları iddaa'daki doğal sıraya diz: 1, 0, 2, Alt, Üst, Var, Yok...
+  const OUT_ORDER = ['1', '0', '2', 'Alt', 'Üst', 'Var', 'Yok', '1 ve 0', '1 ve 2', '0 ve 2', 'Tek', 'Çift', 'Evet', 'Hayır'];
+  const outRank = (n) => { const i = OUT_ORDER.indexOf(n); if (i >= 0) return i; const m = /^([012])\/([012])$/.exec(n); if (m) return 20 + '102'.indexOf(m[1]) * 3 + '102'.indexOf(m[2]); return 100; };
+  const sortOuts = (arr) => arr.sort((a, b) => outRank(a) - outRank(b) || a.localeCompare(b, 'tr', { numeric: true }));
+  function outcomesOf(items, pk) {
+    const seen = new Set();
+    for (const it of items) {
+      const s = (it.m && it.m[pk]) || (it.det && it.det[pk]);
+      if (s) Object.keys(s).forEach((n) => seen.add(n));
+    }
+    return sortOuts([...seen]);
+  }
+
+  function rows(items) {
+    const outs = (ui.outs && ui.outs.length) ? ui.outs : outcomesOf(items, ui.market);
+    const res = [];
+    for (const it of items) {
+      if (ui.league !== 'all' && it.ev.ln !== ui.league) continue;
+      const moves = outs.map((n) => pair(it, ui.market, n)).filter(Boolean);
+      if (!moves.length) continue;
+      let best = null;
+      for (const m of moves) {
+        if (Math.max(m.from, m.to) < ui.minOdd) continue;
+        if (ui.dir === 'down' ? m.pct < -0.05 && (!best || m.pct < best.pct) : m.pct > 0.05 && (!best || m.pct > best.pct)) best = m;
+      }
+      if (best) res.push({ it, best, moves });
+    }
+    res.sort((a, b) => (ui.dir === 'down' ? a.best.pct - b.best.pct : b.best.pct - a.best.pct));
+    return res;
+  }
+
+  // ---------- Çizim ----------
+  function spark(rec) {
+    const h = rec && rec[6];
+    if (!h || h.length < 2) return '';
+    const i = ui.type === 'w' ? 2 : 1;
+    const pts = h.map((p) => [p[0], p[i] ?? p[1]]).filter((p) => p[1] != null);
+    if (pts.length < 2) return '';
+    const W = 84, H = 26, pad = 3;
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const sx = (x) => pad + ((x - x0) / (x1 - x0 || 1)) * (W - pad * 2);
+    const sy = (y) => (y1 === y0 ? H / 2 : pad + (1 - (y - y0) / (y1 - y0)) * (H - pad * 2));
+    const line = pts.map((p) => sx(p[0]).toFixed(1) + ',' + sy(p[1]).toFixed(1)).join(' ');
+    const last = pts[pts.length - 1];
+    const area = `${sx(pts[0][0]).toFixed(1)},${H} ${line} ${sx(last[0]).toFixed(1)},${H}`;
+    return `<svg class="spark" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polygon points="${area}" fill="currentColor" opacity=".13"/><polyline points="${line}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="${sx(last[0]).toFixed(1)}" cy="${sy(last[1]).toFixed(1)}" r="2.4" fill="currentColor"/></svg>`;
+  }
+
+  function detailHtml(it) {
+    const all = Object.assign({}, it.det || {}, it.m || {});
+    const keys = Object.keys(all).sort((a, b) => marketRank(a) - marketRank(b) || marketName(a).localeCompare(marketName(b), 'tr'));
+    const parts = keys.map((pk) => {
+      const outs = sortOuts(Object.keys(all[pk])).map((n) => {
+        const p = pair({ ...it, m: { [pk]: all[pk] }, det: null }, pk, n);
+        if (!p) return '';
+        return `<span class="out"><span class="n">${esc(n)}</span><span class="ft">${odd(p.from)} → ${odd(p.to)}</span><span class="p ${cls(p.pct)}">${pctTxt(p.pct)}</span></span>`;
+      }).join('');
+      return outs ? `<div class="mkt"><h4>${esc(marketName(pk))}</h4><div class="outs">${outs}</div></div>` : '';
+    }).join('');
+    const live = Object.values(it.m || {}).some((s) => Object.values(s).some((r) => r.length > 4));
+    let firstT = null, lastT = null;
+    if (live) for (const s of Object.values(it.m)) for (const r of Object.values(s)) { if (firstT == null || r[2] < firstT) firstT = r[2]; if (lastT == null || r[5] > lastT) lastT = r[5]; }
+    const info = live ? `Bültende ilk görülme: ${when(firstT * 60000)}. Son oran değişimi: ${when(lastT * 60000)}.` : 'Arşiv kaydı: açılış ve kapanış.';
+    const archDay = ui.mode === 'ak' && ui.day !== 'son';
+    const loaded = archDay ? !!ARCH[ui.day + '-detay'] : !!DETAIL;
+    const avail = archDay ? !!(INDEX && INDEX.gunler && INDEX.gunler[ui.day] && INDEX.gunler[ui.day].detay) : !DEMO;
+    const needDet = !it.det && avail && !loaded;
+    const btn = needDet ? `<button class="btn small" type="button" data-loaddet="1">Maç detayındaki pazarları da göster (korner, kart, skor…)</button>` : '';
+    return `<p>${info}</p>${btn}${parts || '<p>Bu maçta gösterilecek oran yok.</p>'}`;
+  }
+
+  function fillSelect(sel, opts, value) {
+    sel.innerHTML = opts.map((o) => o.group ? `<optgroup label="${esc(o.group)}">${o.items.map((x) => `<option value="${esc(x.v)}">${esc(x.t)}</option>`).join('')}</optgroup>` : `<option value="${esc(o.v)}">${esc(o.t)}</option>`).join('');
+    sel.value = value;
+    if (sel.value !== value && sel.options.length) sel.value = sel.options[0].value;
+    return sel.value;
+  }
+
+  function render() {
+    NOW = Date.now();
+    document.querySelectorAll('#segMode button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === ui.mode)));
+    document.querySelectorAll('#segDir button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === ui.dir)));
+    document.querySelectorAll('#segType button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === ui.type)));
+    $('#selMinOdd').value = String(ui.minOdd);
+
+    // Zaman / gün seçimi
+    if (ui.mode === 'ak') {
+      $('#lblWhen').textContent = 'Gün';
+      const days = Object.keys((INDEX && INDEX.gunler) || {}).sort().reverse().map((k) => ({ v: k, t: `${dayLabel(k)} (${INDEX.gunler[k].mac || 0} maç)` }));
+      ui.day = fillSelect($('#selWhen'), [{ v: 'son', t: 'Son 36 saat' }, ...(days.length ? [{ group: 'Arşiv', items: days }] : [])], ui.day);
+    } else {
+      $('#lblWhen').textContent = 'Maç zamanı';
+      ui.when = fillSelect($('#selWhen'), [{ v: 'all', t: 'Tüm bülten' }, { v: '6h', t: '6 saat içinde' }, { v: 'today', t: 'Bugün' }, { v: 'tomorrow', t: 'Yarın' }], ui.when);
+    }
+
+    const items = pool();
+
+    // Pazar listesi: bülten pazarları + maç detayı pazarları (detay dosyası gerekince yüklenir)
+    const archDay = ui.mode === 'ak' && ui.day !== 'son';
+    const detAvail = archDay ? !!(INDEX && INDEX.gunler && INDEX.gunler[ui.day] && INDEX.gunler[ui.day].detay) : !DEMO;
+    const detLoaded = archDay ? !!ARCH[ui.day + '-detay'] : !!DETAIL;
+    const cnt = new Map(), detCnt = new Map();
+    for (const it of items) {
+      for (const pk of Object.keys(it.m || {})) cnt.set(pk, (cnt.get(pk) || 0) + 1);
+      for (const pk of Object.keys(it.det || {})) if (!(it.m && it.m[pk])) detCnt.set(pk, (detCnt.get(pk) || 0) + 1);
+    }
+    for (const pk of cnt.keys()) detCnt.delete(pk);
+    let detOpts = detCnt;
+    if (!detLoaded && detAvail && MAIN.detayPazar) detOpts = new Map(Object.entries(MAIN.detayPazar).filter(([pk]) => !cnt.has(pk)));
+    DET_KEYS = detOpts;
+    const toOpt = (m) => [...m.entries()].sort((a, b) => marketRank(a[0]) - marketRank(b[0]) || b[1] - a[1]).map(([pk, c]) => ({ v: pk, t: `${marketName(pk)} · ${c}` }));
+    const mOpts = [];
+    if (cnt.size) mOpts.push({ group: 'Bülten pazarları', items: toOpt(cnt) });
+    if (detOpts.size) mOpts.push({ group: 'Maç detayı pazarları (korner, kart, skor…)', items: toOpt(detOpts) });
+    if (!cnt.has(ui.market) && !detOpts.has(ui.market)) { ui.market = cnt.has('1_1_') ? '1_1_' : (cnt.keys().next().value || ui.market); ui.outs = null; }
+    const prevMarket = ui.market;
+    ui.market = fillSelect($('#selMarket'), mOpts.length ? mOpts : [{ v: ui.market, t: marketName(ui.market) }], ui.market);
+    if (ui.market !== prevMarket) ui.outs = null;
+    const needLoad = detOpts.has(ui.market) && !detLoaded;
+
+    // Lig listesi
+    const lgs = new Map();
+    for (const it of items) if (it.ev.ln) lgs.set(it.ev.ln, (lgs.get(it.ev.ln) || 0) + 1);
+    ui.league = fillSelect($('#selLeague'), [{ v: 'all', t: `Tüm ligler (${items.length})` }, ...[...lgs.entries()].sort((a, b) => a[0].localeCompare(b[0], 'tr')).map(([k, c]) => ({ v: k, t: `${k} (${c})` }))], ui.league);
+
+    // Sonuç çipleri
+    const outs = outcomesOf(items, ui.market);
+    if (ui.outs) ui.outs = ui.outs.filter((n) => outs.includes(n));
+    const active = (ui.outs && ui.outs.length) ? ui.outs : outs;
+    $('#chips').innerHTML = outs.length > 14
+      ? `<span class="lbl" style="text-transform:none;letter-spacing:0">${outs.length} sonuç; hepsi birlikte sıralanıyor.</span>`
+      : outs.map((n) => `<button type="button" class="chip" data-k="${esc(n)}" aria-pressed="${active.includes(n)}">${esc(n)}</button>`).join('');
+
+    // Durum satırı
+    const c = MAIN.calisma || {};
+    const st = [];
+    st.push(`Son çekim: <b>${MAIN.guncelleme ? when(MAIN.guncelleme) : 'henüz yok'}</b>${MAIN.guncelleme ? ' (' + ago(MAIN.guncelleme) + ')' : ''}`);
+    const upcoming = Object.values(MAIN.events).filter((ev) => Date.parse(ev.d) > NOW).length;
+    st.push(`Bültende <b>${upcoming}</b> maç`);
+    if (INDEX && Object.keys(INDEX.gunler || {}).length) st.push(`Arşivde <b>${Object.keys(INDEX.gunler).length}</b> gün`);
+    if (SAVED) st.push(`Kayıtlı an: <b>${when(SAVED.savedAt)}</b>`);
+    $('#status').innerHTML = st.map((s) => `<span>${s}</span>`).join('');
+
+    const banner = $('#banner');
+    banner.classList.remove('err');
+    if (DEMO) {
+      banner.innerHTML = '<b>Örnek veri gösteriliyor.</b> Bu oranlar gerçek değil. Sayfa GitHub Pages adresinden açılınca iddaa\'nın gerçek oranları gelir.';
+      banner.hidden = false;
+    } else if (MAIN.hata) {
+      banner.classList.add('err');
+      banner.innerHTML = `<b>Son deneme başarısız (${when(MAIN.hata.zaman)}).</b> ${esc(MAIN.hata.mesaj)}. Gösterilen oranlar ${esc(ago(MAIN.guncelleme))} çekildi.`;
+      banner.hidden = false;
+    } else if (!Object.keys(MAIN.events).length) {
+      banner.innerHTML = '<b>Henüz oran yok.</b> İlk çekim birkaç dakika içinde gelir.';
+      banner.hidden = false;
+    } else banner.hidden = true;
+    $('#srcNote').textContent = DEMO ? '' : `Veri: github.com/${REPO} (veri dalı).` + (INDEX && INDEX.gecmisDoldurma ? ' 30 Eylül 2026\'dan sistemin kurulduğu güne kadar olan arşiv günleri, yalnızca 22 lig, Avrupa kupaları ve milli maçlar için 3 saatte bir kayıt tutan açık bir projeden (Armann13/valuebet) alındı; bu günlerde açılış birkaç saat geç olabilir.' : '');
+
+    // Liste başlığı
+    const typeTxt = ui.type === 'w' ? 'bayi' : 'iddaa.com';
+    const modeTxt = { ag: 'Açılış → Güncel', ak: 'Açılış → Kapanış', kg: 'Kayıtlı an → Güncel' }[ui.mode];
+    $('#listTitle').textContent = `${ui.dir === 'down' ? 'En çok düşen' : 'En çok yükselen'} · ${marketName(ui.market)}`;
+    const list = $('#list');
+    if (ui.mode === 'kg' && !SAVED) {
+      list.innerHTML = '<div class="empty">Henüz bir an kaydetmedin. Üstteki <b>Bu anı kaydet</b> düğmesiyle şu anki oranları sakla. Yeni oranlar geldikçe fark burada görünür.</div>';
+      $('#listCount').textContent = ''; $('#btnMore').hidden = true; return;
+    }
+    if (ui.mode === 'ak' && ui.day !== 'son' && !ARCH[ui.day]) {
+      list.innerHTML = '<div class="empty">Arşiv günü yükleniyor…</div>';
+      ensureArch(ui.day).then(render);
+      $('#listCount').textContent = ''; $('#btnMore').hidden = true; return;
+    }
+    if (needLoad) {
+      list.innerHTML = '<div class="empty">Maç detayı pazarları yükleniyor…</div>';
+      ensureDetailFor(true);
+      $('#listCount').textContent = ''; $('#btnMore').hidden = true; return;
+    }
+    const all = rows(items);
+    $('#listCount').textContent = all.length ? `${all.length} maç · ${modeTxt} · ${typeTxt}` : '';
+    if (!all.length) {
+      let msg = ui.dir === 'down' ? 'Bu seçimlerle oranı düşen maç yok.' : 'Bu seçimlerle oranı yükselen maç yok.';
+      if (!items.length) msg = ui.mode === 'ak' ? 'Bu gün için başlamış maç yok.' : 'Bu zaman aralığında bültende maç yok.';
+      else if (ui.mode === 'kg' && SAVED && SAVED.dataAt === MAIN.guncelleme) msg = 'Kaydettiğin andan beri yeni oran çekilmedi. Bir sonraki çekimden sonra fark burada görünür.';
+      else if (ui.mode === 'ag') msg += ' Yeni açılan maçlarda oranlar henüz değişmemiş olabilir.';
+      if (ui.minOdd > 1) msg += ' "En düşük oran" filtresini gevşetmeyi dene.';
+      list.innerHTML = `<div class="empty">${msg}</div>`;
+      $('#btnMore').hidden = true; return;
+    }
+    list.innerHTML = all.slice(0, limit).map(({ it, best, moves }, i) => {
+      const ev = it.ev;
+      const dirCls = best.pct < 0 ? 'down' : 'up';
+      const others = moves.filter((m) => m.n !== best.n).slice(0, 8).map((m) => `<span>${esc(m.n)} <span class="${cls(m.pct)}">${pctTxt(m.pct)}</span></span>`).join('');
+      const isOpen = open.has(it.id);
+      return `<article class="row ${dirCls}" data-id="${esc(it.id)}">
+        <button class="row-main" type="button" aria-expanded="${isOpen}">
+          <span class="rank">${i + 1}</span>
+          <span class="meta">${esc(when(ev.d))} · ${esc(ev.ln || 'Lig bilinmiyor')}${ev.k ? ' · <span class="king">♛ Kral Oran</span>' : ''}</span>
+          <span class="big"><span class="pct">${best.pct < 0 ? '▼' : '▲'} ${pctTxt(best.pct).replace(/^[+−]/, '')}</span>${ev.mbc ? `<span class="nb">MBS ${esc(ev.mbc)}</span>` : ''}</span>
+          <span class="teams">${esc(ev.h)} – ${esc(ev.a)}</span>
+          <span class="line3">
+            <span class="pick"><span class="tag">${esc(best.n)}</span><span class="odds">${odd(best.from)} → ${odd(best.to)}</span></span>
+            ${ui.mode === 'kg' ? '' : spark(best.rec)}
+            ${others ? `<span class="others">${others}</span>` : ''}
+          </span>
+        </button>
+        <div class="detail"${isOpen ? '' : ' hidden'}>${isOpen ? detailHtml(it) : ''}</div>
+      </article>`;
+    }).join('');
+    $('#btnMore').hidden = all.length <= limit;
+  }
+
+  let detPending = false;
+  function ensureDetailFor(quiet) {
+    if (detPending) return;
+    detPending = true;
+    const tasks = [ensureDetail()];
+    if (ui.mode === 'ak' && ui.day !== 'son') tasks.push(ensureArch(ui.day + '-detay'));
+    if (!quiet) toast('Maç detayı pazarları yükleniyor…');
+    Promise.all(tasks).then(() => { detPending = false; render(); });
+  }
+
+  // ---------- Etkileşim ----------
+  const saveUi = () => LS.set('oh2.ui', ui);
+  const segHandler = (key) => (e) => { const b = e.target.closest('button'); if (!b) return; ui[key] = b.dataset.v; limit = 30; saveUi(); render(); };
+  $('#segMode').addEventListener('click', segHandler('mode'));
+  $('#segDir').addEventListener('click', segHandler('dir'));
+  $('#segType').addEventListener('click', segHandler('type'));
+  $('#selMarket').addEventListener('change', (e) => {
+    ui.market = e.target.value; ui.outs = null; limit = 30; saveUi();
+    render();
+  });
+  $('#selLeague').addEventListener('change', (e) => { ui.league = e.target.value; limit = 30; saveUi(); render(); });
+  $('#selWhen').addEventListener('change', (e) => {
+    if (ui.mode === 'ak') ui.day = e.target.value; else ui.when = e.target.value;
+    limit = 30; saveUi(); render();
+  });
+  $('#selMinOdd').addEventListener('change', (e) => { ui.minOdd = Number(e.target.value); saveUi(); render(); });
+  $('#chips').addEventListener('click', (e) => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    const k = b.dataset.k;
+    const all = [...document.querySelectorAll('#chips .chip')].map((x) => x.dataset.k);
+    let cur = (ui.outs && ui.outs.length) ? ui.outs.slice() : all.slice();
+    if (cur.includes(k)) { if (cur.length > 1) cur = cur.filter((x) => x !== k); } else cur.push(k);
+    ui.outs = cur.length === all.length ? null : cur;
+    saveUi(); render();
+  });
+  $('#list').addEventListener('click', (e) => {
+    if (e.target.closest('[data-loaddet]')) { ensureDetailFor(); return; }
+    const btn = e.target.closest('.row-main'); if (!btn) return;
+    const row = btn.closest('.row'); const id = row.dataset.id;
+    const det = row.querySelector('.detail');
+    if (open.has(id)) { open.delete(id); det.hidden = true; btn.setAttribute('aria-expanded', 'false'); return; }
+    open.add(id);
+    const it = pool().find((x) => x.id === id);
+    if (!it) return;
+    det.innerHTML = detailHtml(it); det.hidden = false; btn.setAttribute('aria-expanded', 'true');
+  });
+  $('#btnMore').addEventListener('click', () => { limit += 30; render(); });
+
+  $('#btnSave').addEventListener('click', () => {
+    if (!MAIN || !Object.keys(MAIN.events).length) { toast('Kaydedilecek oran yok.'); return; }
+    const v = {};
+    for (const [id, ev] of Object.entries(MAIN.events)) {
+      if (Date.parse(ev.d) <= Date.now()) continue;
+      const e = (v[id] = {});
+      for (const [pk, s] of Object.entries(ev.m)) { e[pk] = {}; for (const [n, r] of Object.entries(s)) e[pk][n] = [r[3], r[4]]; }
+    }
+    const next = { savedAt: new Date().toISOString(), dataAt: MAIN.guncelleme || null, demo: DEMO, v };
+    if (!LS.set('oh2.kayit', next)) { toast('Bu tarayıcı kayıt yapmaya izin vermiyor.'); return; }
+    SAVED = next;
+    toast('Şu anki oranlar kaydedildi. "Kaydettiğim an → Güncel" ile farkı izleyebilirsin.');
+    render();
+  });
+
+  let toastTimer;
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4200); }
+
+  // ---------- Ayarlar ve GitHub ----------
+  const gh = () => Object.assign({ token: '', repo: REPO }, LS.get('oh2.gh', {}));
+  function openSheet() { const s = gh(); $('#ghToken').value = s.token; $('#ghRepo').value = s.repo; $('#sheetBg').hidden = false; $('#sheet').hidden = false; $('#ghToken').focus(); }
+  function closeSheet() { $('#sheetBg').hidden = true; $('#sheet').hidden = true; }
+  $('#btnSettings').addEventListener('click', openSheet);
+  $('#btnSetClose').addEventListener('click', closeSheet);
+  $('#sheetBg').addEventListener('click', closeSheet);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
+  $('#btnSetSave').addEventListener('click', () => { LS.set('oh2.gh', { token: $('#ghToken').value.trim(), repo: $('#ghRepo').value.trim() || REPO }); toast('Ayarlar kaydedildi.'); closeSheet(); });
+  $('#btnSetClear').addEventListener('click', () => { const s = gh(); s.token = ''; LS.set('oh2.gh', s); $('#ghToken').value = ''; toast('Token silindi.'); });
+  $('#btnClearMoment').addEventListener('click', () => { SAVED = null; LS.del('oh2.kayit'); toast('Kayıtlı an silindi.'); render(); });
+
+  let pollTimer = null;
+  $('#btnRefresh').addEventListener('click', async () => {
+    if (DEMO) { toast('Örnek veride güncelleme yok. Sayfayı GitHub Pages adresinden aç.'); return; }
+    const s = gh();
+    if (!s.token) { toast('Önce Ayarlar\'dan GitHub token gir. Token olmadan oranlar yine 20 dakikada bir kendiliğinden gelir.'); openSheet(); return; }
+    const btn = $('#btnRefresh'); btn.disabled = true; btn.textContent = 'Başlatılıyor…';
+    try {
+      const r = await fetch(`https://api.github.com/repos/${s.repo}/actions/workflows/iddaa.yml/dispatches`, {
+        method: 'POST',
+        headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + s.token, 'X-GitHub-Api-Version': '2022-11-28' },
+        body: JSON.stringify({ ref: 'main' }),
+      });
+      if (r.status === 204) {
+        toast('Güncelleme başladı. Yeni oranlar 2-6 dakika içinde gelir.');
+        const before = MAIN.guncelleme; let tries = 0;
+        clearInterval(pollTimer);
+        pollTimer = setInterval(async () => {
+          tries++;
+          await loadMain(true);
+          if (MAIN.guncelleme !== before) { clearInterval(pollTimer); render(); toast('Yeni oranlar geldi.'); }
+          else if (tries >= 24) { clearInterval(pollTimer); toast('Henüz yeni oran yok. GitHub\'da Actions sayfasından görevi kontrol et.'); }
+        }, 20000);
+      } else if (r.status === 401 || r.status === 403) toast('Token reddedildi. Actions: Read and write izni olan yeni bir token gir.');
+      else if (r.status === 404) toast('Depo ya da görev bulunamadı. Ayarlar\'daki depo adını kontrol et.');
+      else toast('GitHub isteği başarısız oldu (' + r.status + ').');
+    } catch { toast('GitHub\'a ulaşılamadı. Bağlantını kontrol et.'); }
+    btn.disabled = false; btn.textContent = 'Şimdi güncelle';
+  });
+
+  // ---------- Örnek veri ----------
+  function makeDemo() {
+    let seed = 20261229;
+    const rnd = () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const r2 = (x) => Math.round(x * 100) / 100;
+    const fx = [
+      ['Türkiye Süper Lig', 'Galatasaray', 'Trabzonspor', 26], ['Türkiye Süper Lig', 'Göztepe', 'Fenerbahçe', 49], ['Türkiye Süper Lig', 'Beşiktaş', 'Samsunspor', 74], ['Türkiye Süper Lig', 'Kasımpaşa', 'Başakşehir', 2.5],
+      ['İngiltere Premier Lig', 'Arsenal', 'Newcastle', 20], ['İngiltere Premier Lig', 'Brighton', 'Chelsea', 44],
+      ['İspanya La Liga', 'Real Sociedad', 'Sevilla', 30], ['İspanya La Liga', 'Valencia', 'Villarreal', 52],
+      ['İtalya Serie A', 'Bologna', 'Lazio', 23], ['İtalya Serie A', 'Torino', 'Fiorentina', 68],
+      ['Almanya Bundesliga', 'Freiburg', 'Stuttgart', 25], ['Almanya Bundesliga', 'Wolfsburg', 'Mainz', 47],
+      ['İtalya Serie A', 'Udinese', 'Genoa', -6], ['İspanya La Liga', 'Girona', 'Real Betis', -20],
+    ];
+    const now = Date.now(), T = Math.floor(now / 60000);
+    const events = {};
+    fx.forEach(([ln, h, a, hrs], i) => {
+      const d = new Date(Math.round((now + hrs * 3600e3) / 900e3) * 900e3).toISOString();
+      const ph = 0.25 + rnd() * 0.35, pd = 0.24 + rnd() * 0.06, pa = Math.max(0.12, 1 - ph - pd), ou = 0.45 + rnd() * 0.15, kg = 0.45 + rnd() * 0.2;
+      const base = { '1_1_': { 1: ph, 0: pd, 2: pa }, '2_101_2.5': { Alt: 1 - ou, 'Üst': ou }, '2_89_': { Var: kg, Yok: 1 - kg }, '2_92_': { '1 ve 0': ph + pd, '1 ve 2': ph + pa, '0 ve 2': pd + pa } };
+      const drift = (rnd() - 0.55) * 0.3;
+      const m = {};
+      const tOpen = T - Math.round((40 + rnd() * 20) * 60), tLast = Math.min(T, Math.floor(Date.parse(d) / 60000)) - Math.round(rnd() * 50);
+      for (const [pk, outs] of Object.entries(base)) {
+        m[pk] = {};
+        Object.entries(outs).forEach(([n, p], j) => {
+          const dr = pk === '1_1_' ? (j === 0 ? drift : j === 2 ? -drift * 0.8 : drift * 0.15) : (j === 0 ? drift * 0.5 : -drift * 0.45);
+          const o0 = r2(0.9 / p), o1 = r2(Math.max(1.02, o0 * (1 + dr)));
+          const hist = [];
+          for (let s = 0; s < 8; s++) { const f = s / 7; const o = r2(o0 * (1 + dr * Math.pow(f, 1.3)) * (s && s < 7 ? 1 + (rnd() - 0.5) * 0.02 : 1)); hist.push([Math.round(tOpen + f * (tLast - tOpen)), o, r2(o * 0.975)]); }
+          hist[7][1] = o1; hist[7][2] = r2(o1 * 0.975);
+          m[pk][n] = [o0, r2(o0 * 0.975), tOpen, o1, r2(o1 * 0.975), tLast, hist];
+        });
+      }
+      events['demo' + i] = { h, a, d, ln, mbc: 1 + (i % 3), k: i % 4 === 0 ? 1 : undefined, m };
+    });
+    return { v: 2, demo: true, guncelleme: new Date(now - 9 * 60e3).toISOString(), mk: { '1_1': 'Maç Sonucu', '2_101': 'Altı/Üstü {0}', '2_89': 'Karşılıklı Gol', '2_92': 'Çifte Şans' }, events };
+  }
+
+  // ---------- Başlat ----------
+  (async () => {
+    await loadMain(true);
+    await loadIndex();
+    render();
+    setInterval(async () => { if (document.visibilityState === 'visible' && !DEMO) { if (await loadMain(true)) { await loadIndex(); render(); } } }, 5 * 60e3);
+    document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && !DEMO) { if (await loadMain(true)) render(); } });
+  })();
+})();
+</script>
+</body>
+</html>

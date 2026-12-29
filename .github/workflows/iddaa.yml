@@ -1,0 +1,61 @@
+name: İddaa Oranları
+
+on:
+  schedule:
+    # 20 dakikada bir. GitHub yoğunlukta birkaç dakika geciktirebilir.
+    - cron: '3,23,43 * * * *'
+  workflow_dispatch:
+    inputs:
+      gecmis:
+        description: "30 Eylül 2026'dan beri olan açık arşivi de içe aktar (bir kez yeterli)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: iddaa-oranlari
+  cancel-in-progress: false
+
+jobs:
+  topla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # Oranlar "veri" dalında tek bir kayıt olarak tutulur; depo şişmez.
+      - name: Önceki veriyi hazırla
+        run: |
+          if git ls-remote --exit-code --heads origin veri >/dev/null 2>&1; then
+            git fetch -q --depth 1 origin veri:veri
+            git worktree add -q veri veri
+          else
+            git worktree add -q --orphan -b veri veri
+          fi
+
+      - name: Geçmişi içe aktar
+        if: ${{ inputs.gecmis }}
+        run: node scripts/gecmis-doldur.mjs
+
+      - name: Oranları çek
+        run: node scripts/iddaa-topla.mjs
+
+      - name: Kaydet
+        working-directory: veri
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "Değişiklik yok."; exit 0; fi
+          if git rev-parse -q --verify HEAD >/dev/null; then
+            git commit -q --amend -m "Oran verisi"
+          else
+            git commit -q -m "Oran verisi"
+          fi
+          git push -q -f origin veri
