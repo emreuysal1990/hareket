@@ -91,8 +91,14 @@ function sezonuCoz(metin) {
     if (!o) continue;
     const ust = ilk(s, ['AvgC>2.5', 'PC>2.5', 'B365C>2.5', 'Avg>2.5', 'BbAv>2.5', 'P>2.5', 'B365>2.5']);
     const alt = ilk(s, ['AvgC<2.5', 'PC<2.5', 'B365C<2.5', 'Avg<2.5', 'BbAv<2.5', 'P<2.5', 'B365<2.5']);
+    // Açılışa en yakın oran: maç öncesi ortalama (football-data bunu maçtan birkaç gün önce toplar)
+    let ac = null;
+    for (const [a, b, c] of setler.slice(3)) { const x = [oranMi(al(s, a)), oranMi(al(s, b)), oranMi(al(s, c))]; if (x.every(Boolean)) { ac = x; break; } }
+    const acU = ilk(s, ['Avg>2.5', 'BbAv>2.5', 'P>2.5', 'B365>2.5']);
+    const acA = ilk(s, ['Avg<2.5', 'BbAv<2.5', 'P<2.5', 'B365<2.5']);
     out.push([t, al(s, 'HomeTeam'), al(s, 'AwayTeam'), fh, fa, tam(s, 'HTHG'), tam(s, 'HTAG'), o[0], o[1], o[2], ust, alt,
-      tam(s, 'HC'), tam(s, 'AC'), tam(s, 'HY'), tam(s, 'AY'), tam(s, 'HR'), tam(s, 'AR')]);
+      tam(s, 'HC'), tam(s, 'AC'), tam(s, 'HY'), tam(s, 'AY'), tam(s, 'HR'), tam(s, 'AR'), null, null, null,
+      ac ? ac[0] : null, ac ? ac[1] : null, ac ? ac[2] : null, acU, acA]);
   }
   return out;
 }
@@ -157,7 +163,7 @@ async function main() {
       } catch (e) { console.warn(`${kod} ${s} indirilemedi: ${e.message}`); }
     }
     const maclar = [];
-    for (const s of sz) for (const r of sezonVeri[s] || []) maclar.push([...r, s]);
+    for (const s of sz) for (const r of sezonVeri[s] || []) { const x = [...r]; if (x.length === 18) x.push(s); else x[18] = s; maclar.push(x); }
     maclar.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
     if (!maclar.length) continue;
     await yaz(`benzer/${kod}.json`, { kod, ad: adlar[0], guncelleme: new Date().toISOString(), maclar });
@@ -165,7 +171,7 @@ async function main() {
     dizin.ligler[kod] = { ad: adlar[0], adlar, mac: maclar.length, ilk: maclar[0][0], son: maclar[maclar.length - 1][0] };
   }
   dizin.guncelleme = new Date().toISOString();
-  dizin.sutunlar = ['tarih', 'ev', 'dep', 'evGol', 'depGol', 'evIY', 'depIY', 'o1', 'o0', 'o2', 'oUst25', 'oAlt25', 'evKorner', 'depKorner', 'evSari', 'depSari', 'evKirmizi', 'depKirmizi', 'sezon', 'oKGvar', 'oKGyok'];
+  dizin.sutunlar = ['tarih', 'ev', 'dep', 'evGol', 'depGol', 'evIY', 'depIY', 'o1', 'o0', 'o2', 'oUst25', 'oAlt25', 'evKorner', 'depKorner', 'evSari', 'depSari', 'evKirmizi', 'depKirmizi', 'sezon', 'oKGvar', 'oKGyok', 'ac1', 'ac0', 'ac2', 'acUst25', 'acAlt25'];
   await yaz('benzer/dizin.json', dizin);
 
   // 2) Arşivdeki maçlara sonuç ekle
@@ -223,9 +229,11 @@ async function main() {
       if (o.some((x) => !x)) continue;
       const au = ev.m['2_101_2.5'] || {}, kg = ev.m['2_89_'] || {};
       const kap = (r) => (r ? (r[3] ?? r[2]) : null);
+      const acl = (r) => (r ? (r[1] ?? r[0]) : null);
       const s = ev.s;
       (havuz[ev.ln] ||= []).push([gun, ev.h, ev.a, s[0], s[1], s[2] ?? null, s[3] ?? null, o[0], o[1], o[2], kap(au['Üst']), kap(au['Alt']),
-        s[4] ?? null, s[5] ?? null, s[6] ?? null, s[7] ?? null, s[8] ?? null, s[9] ?? null, gun.slice(0, 7), kap(kg['Var']), kap(kg['Yok'])]);
+        s[4] ?? null, s[5] ?? null, s[6] ?? null, s[7] ?? null, s[8] ?? null, s[9] ?? null, gun.slice(0, 7), kap(kg['Var']), kap(kg['Yok']),
+        acl(ms['1']), acl(ms['0']), acl(ms['2']), acl(au['Üst']), acl(au['Alt'])]);
     }
   }
   dizin.iddaa = {};

@@ -323,7 +323,7 @@ button.out.sec{border-color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--acc
   let BENZ = { ligler: {}, iddaa: {} };
   const POOLS = {};
   const TAB = new Map(); // maç -> 'oran' | 'benzer'
-  const BZ = Object.assign({ tol: 3, au: true, sez: 'all' }, LS.get('oh2.bz', {}));
+  const BZ = Object.assign({ tol: 3, au: true, sez: 'all', oran: 'kap' }, LS.get('oh2.bz', {}));
   const ARCH = {}; // gun -> {events}, gun+'-detay' -> {events}
   let SAVED = LS.get('oh2.kayit', null);
   const open = new Set();
@@ -537,6 +537,14 @@ button.out.sec{border-color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--acc
     if (!rec) return null;
     return fromTo(rec)[1];
   }
+  // Maçın açılış oranı
+  function acOdd(it, pk, n) {
+    const rec = recOf(it, pk, n);
+    if (!rec) return null;
+    return fromTo(rec)[0];
+  }
+  // Geçmiş maçın seçilen oranları: [1, 0, 2, Üst, Alt]
+  const satirOran = (r) => (BZ.oran === 'ac' ? [r[21], r[22], r[23], r[24], r[25]] : [r[7], r[8], r[9], r[10], r[11]]).map((x) => x ?? null);
   const resOf = (h, a) => (h > a ? '1' : h === a ? '0' : '2');
   // Geçmiş maç satırı: [tarih, ev, dep, evG, depG, evİY, depİY, o1, o0, o2, oÜ, oA, evK, depK, evS, depS, evKır, depKır, sezon, oKGv, oKGy]
   const STATS = [
@@ -587,12 +595,14 @@ button.out.sec{border-color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--acc
     if (!pf) return `<p>Bu lig için henüz geçmiş sonuç yok. Benzer maçlar, football-data.co.uk'taki 22 lig için yıllar geriye, diğer liglerde bu sistemin kaydettiği maçlar biriktikçe gösterilir.</p>`;
     const pool = POOLS[pf.file];
     if (!pool) { ensurePool(pf.file).then(render); return '<p>Geçmiş maçlar yükleniyor…</p>'; }
-    const o = ['1', '0', '2'].map((n) => curOdd(it, '1_1_', n));
+    const ac = BZ.oran === 'ac';
+    const fo = ac ? acOdd : curOdd;
+    const o = ['1', '0', '2'].map((n) => fo(it, '1_1_', n));
     const P = norm3(o[0], o[1], o[2]);
     if (!P) return '<p>Bu maçın maç sonucu oranı olmadığı için benzer maç aranamıyor.</p>';
-    const ou = [curOdd(it, '2_101_2.5', 'Üst'), curOdd(it, '2_101_2.5', 'Alt')];
+    const ou = [fo(it, '2_101_2.5', 'Üst'), fo(it, '2_101_2.5', 'Alt')];
     const PU = norm2(ou[0], ou[1]);
-    const kg = [curOdd(it, '2_89_', 'Var'), curOdd(it, '2_89_', 'Yok')];
+    const kg = [fo(it, '2_89_', 'Var'), fo(it, '2_89_', 'Yok')];
     const date = dayKey(Date.parse(it.ev.d));
     const tol = BZ.tol / 100;
     const useAU = BZ.au && PU != null;
@@ -601,25 +611,27 @@ button.out.sec{border-color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--acc
     const cand = [];
     for (const r of pool.maclar) {
       if (r[0] >= date || (minSez && r[18] < minSez)) continue;
-      const q = norm3(r[7], r[8], r[9]);
+      const ro = satirOran(r);
+      const q = norm3(ro[0], ro[1], ro[2]);
       if (!q) continue;
       let d = Math.max(Math.abs(q[0] - P[0]), Math.abs(q[1] - P[1]), Math.abs(q[2] - P[2]));
-      if (useAU) { const qu = norm2(r[10], r[11]); if (qu == null) continue; d = Math.max(d, Math.abs(qu - PU)); }
+      if (useAU) { const qu = norm2(ro[3], ro[4]); if (qu == null) continue; d = Math.max(d, Math.abs(qu - PU)); }
       if (d <= tol) cand.push({ r, d, q });
     }
     cand.sort((a, b) => a.d - b.d || (a.r[0] < b.r[0] ? 1 : -1));
     const n = cand.length;
     const pct = (x) => Math.round(x * 100);
     const kaynakTxt = pf.kaynak === 'fd'
-      ? `Kaynak: football-data.co.uk, ${esc(it.ev.ln)} (${pool.maclar.length} maç, ${seasons.length} sezon). Benzerlik kapanış ortalama oranlarından marjı arındırılmış ihtimallerle ölçülür.`
-      : `Kaynak: bu sistemin kaydettiği iddaa kapanış oranları ve sonuçları (${pool.maclar.length} maç).`;
+      ? `Kaynak: football-data.co.uk, ${esc(it.ev.ln)} (${pool.maclar.length} maç, ${seasons.length} sezon). Benzerlik ${ac ? 'açılışa en yakın maç öncesi ortalama oranlardan (maçtan 2-3 gün önce)' : 'kapanış ortalama oranlarından'} marjı arındırılmış ihtimallerle ölçülür.`
+      : `Kaynak: bu sistemin kaydettiği iddaa ${ac ? 'açılış' : 'kapanış'} oranları ve sonuçları (${pool.maclar.length} maç).`;
     const ctl = `<div class="bz-ctl">
+      <label>Karşılaştır <select data-bz="oran"><option value="kap"${!ac ? ' selected' : ''}>Kapanış / şu anki oranla</option><option value="ac"${ac ? ' selected' : ''}>Açılış oranıyla</option></select></label>
       <label>Yakınlık <select data-bz="tol">${[1, 2, 3, 4, 5, 7].map((v) => `<option value="${v}"${BZ.tol === v ? ' selected' : ''}>±${v} puan</option>`).join('')}</select></label>
       <label>Sezon <select data-bz="sez">${[['all', 'Tümü'], ['3', 'Son 3'], ['2', 'Son 2'], ['1', 'Bu sezon']].map(([v, t]) => `<option value="${v}"${String(BZ.sez) === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
       ${PU != null ? `<label><input type="checkbox" data-bz="au"${BZ.au ? ' checked' : ''}> Alt/Üst oranı da benzer olsun</label>` : ''}
     </div>`;
     const focus = `<tr class="focus"><td class="l">Bu maç</td><td>${pct(P[0])}-${pct(P[1])}-${pct(P[2])}</td><td></td><td></td><td class="l">${esc(it.ev.h)} – ${esc(it.ev.a)}${it.ev.s ? ` <span class="res">${it.ev.s[0]}-${it.ev.s[1]}</span>` : ''}</td><td></td><td>${o.map(odd).join(' ')}</td><td>${ou[0] ? odd(ou[1]) + ' ' + odd(ou[0]) : '–'}</td><td>${kg[0] ? odd(kg[0]) + ' ' + odd(kg[1]) : '–'}</td><td></td><td></td><td></td></tr>`;
-    if (!n) return `${ctl}<p>${kaynakTxt}</p><div class="empty">Bu yakınlıkta geçmiş maç bulunamadı. Yakınlığı artırmayı ya da Alt/Üst şartını kaldırmayı dene.</div>`;
+    if (!n) return `${ctl}<p>${kaynakTxt}</p><div class="empty">Bu yakınlıkta geçmiş maç bulunamadı. Yakınlığı artırmayı ya da Alt/Üst şartını kaldırmayı dene.${ac ? ' Açılış oranı bazı eski sezonlarda ve bazı maçlarda kayıtlı değil.' : ''}</div>`;
 
     // İstatistikler
     const rows = STATS.map((st) => {
@@ -656,9 +668,10 @@ button.out.sec{border-color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--acc
       // Gerçekleşen sonucun oranı yeşil işaretlenir
       const w = (v, ok) => `<span${ok ? ' class="won"' : ''}>${odd(v)}</span>`;
       const msr = resOf(r[3], r[4]), tg = r[3] + r[4], kgv = r[3] > 0 && r[4] > 0;
-      const ms3 = `<span class="odl">${w(r[7], msr === '1')}${w(r[8], msr === '0')}${w(r[9], msr === '2')}</span>`;
-      const au2 = r[11] ? `<span class="odl">${w(r[11], tg < 2.5)}${w(r[10], tg > 2.5)}</span>` : `<span class="odl"><span${tg < 2.5 ? ' class="won"' : ''}>A</span><span${tg > 2.5 ? ' class="won"' : ''}>Ü</span></span>`;
-      const kg2 = r[19] ? `<span class="odl">${w(r[19], kgv)}${w(r[20], !kgv)}</span>` : `<span class="odl"><span${kgv ? ' class="won"' : ''}>Var</span><span${!kgv ? ' class="won"' : ''}>Yok</span></span>`;
+      const ro = satirOran(r);
+      const ms3 = `<span class="odl">${w(ro[0], msr === '1')}${w(ro[1], msr === '0')}${w(ro[2], msr === '2')}</span>`;
+      const au2 = ro[4] ? `<span class="odl">${w(ro[4], tg < 2.5)}${w(ro[3], tg > 2.5)}</span>` : `<span class="odl"><span${tg < 2.5 ? ' class="won"' : ''}>A</span><span${tg > 2.5 ? ' class="won"' : ''}>Ü</span></span>`;
+      const kg2 = (!ac && r[19]) ? `<span class="odl">${w(r[19], kgv)}${w(r[20], !kgv)}</span>` : `<span class="odl"><span${kgv ? ' class="won"' : ''}>Var</span><span${!kgv ? ' class="won"' : ''}>Yok</span></span>`;
       const d = new Date(r[0] + 'T12:00:00Z');
       return `<tr><td class="l">${d.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'UTC' })}</td><td>${pct(q[0])}-${pct(q[1])}-${pct(q[2])}</td><td>${iy}</td><td><b>${r[3]}-${r[4]}</b></td><td class="l">${esc(r[1])} – ${esc(r[2])}</td><td>${ph && pa ? `${ph}/${pa}<small style="color:var(--muted)">·${S.size}</small>` : '–'}</td><td>${ms3}</td><td>${au2}</td><td>${kg2}</td><td>${r[12] != null ? r[12] + '-' + r[13] : '–'}</td><td>${r[14] != null ? (r[14] + 2 * (r[16] || 0)) + '-' + (r[15] + 2 * (r[17] || 0)) : '–'}</td><td>${im}</td></tr>`;
     }).join('');
