@@ -70,29 +70,29 @@ async function indir(url) {
   }
 }
 
-// Bir sezon dosyasını sade satırlara çevir:
-// [tarih, ev, dep, evGol, depGol, evİY, depİY, p1, p0, p2, pÜst2.5]
+// Bir sezon dosyasını sade satırlara çevir (sütunlar dizin.json'da):
+// [tarih, ev, dep, evGol, depGol, evİY, depİY, o1, o0, o2, oÜst2.5, oAlt2.5, evKorner, depKorner, evSarı, depSarı, evKırmızı, depKırmızı]
 function sezonuCoz(metin) {
   const satirlar = csvSatirlari(metin.replace(/^\uFEFF/, ''));
   const bas = satirlar.shift() || [];
   const ix = Object.fromEntries(bas.map((b, i) => [b.trim(), i]));
   const al = (s, ad) => (ad in ix ? s[ix[ad]] : undefined);
+  const tam = (s, ad) => { const v = al(s, ad); return v === undefined || v === '' ? null : sayi(v); };
   const ilk = (s, adlar) => { for (const a of adlar) { const v = oranMi(al(s, a)); if (v) return v; } return null; };
   const out = [];
   for (const s of satirlar) {
     const t = tarih(al(s, 'Date'));
-    const fh = sayi(al(s, 'FTHG')), fa = sayi(al(s, 'FTAG'));
-    if (!t || fh == null || fa == null || al(s, 'FTHG') === '') continue;
-    const hh = al(s, 'HTHG') === '' ? null : sayi(al(s, 'HTHG')), ha = al(s, 'HTAG') === '' ? null : sayi(al(s, 'HTAG'));
-    // Kapanış ortalaması, yoksa Pinnacle kapanış, yoksa Bet365 kapanış, yoksa maç öncesi ortalama
+    const fh = tam(s, 'FTHG'), fa = tam(s, 'FTAG');
+    if (!t || fh == null || fa == null) continue;
+    // Kapanış ortalaması, yoksa Pinnacle / Bet365 kapanış, yoksa maç öncesi
     const setler = [['AvgCH', 'AvgCD', 'AvgCA'], ['PSCH', 'PSCD', 'PSCA'], ['B365CH', 'B365CD', 'B365CA'], ['AvgH', 'AvgD', 'AvgA'], ['BbAvH', 'BbAvD', 'BbAvA'], ['PSH', 'PSD', 'PSA'], ['B365H', 'B365D', 'B365A']];
-    let p = null;
-    for (const [a, b, c] of setler) { p = ihtimal([oranMi(al(s, a)), oranMi(al(s, b)), oranMi(al(s, c))]); if (p) break; }
-    if (!p) continue;
+    let o = null;
+    for (const [a, b, c] of setler) { const x = [oranMi(al(s, a)), oranMi(al(s, b)), oranMi(al(s, c))]; if (x.every(Boolean)) { o = x; break; } }
+    if (!o) continue;
     const ust = ilk(s, ['AvgC>2.5', 'PC>2.5', 'B365C>2.5', 'Avg>2.5', 'BbAv>2.5', 'P>2.5', 'B365>2.5']);
     const alt = ilk(s, ['AvgC<2.5', 'PC<2.5', 'B365C<2.5', 'Avg<2.5', 'BbAv<2.5', 'P<2.5', 'B365<2.5']);
-    const pu = ust && alt ? ihtimal([ust, alt])[0] : null;
-    out.push([t, al(s, 'HomeTeam'), al(s, 'AwayTeam'), fh, fa, hh, ha, p[0], p[1], p[2], pu]);
+    out.push([t, al(s, 'HomeTeam'), al(s, 'AwayTeam'), fh, fa, tam(s, 'HTHG'), tam(s, 'HTAG'), o[0], o[1], o[2], ust, alt,
+      tam(s, 'HC'), tam(s, 'AC'), tam(s, 'HY'), tam(s, 'AY'), tam(s, 'HR'), tam(s, 'AR')]);
   }
   return out;
 }
@@ -127,12 +127,17 @@ function benzerlik(a, b) {
   return Math.max(dice, ortak ? 0.6 + 0.1 * ortak : 0);
 }
 
+const SEZON = 18; // satırdaki sezon sütunu
 const gunFarki = (a, b) => Math.abs(Date.parse(a + 'T00:00:00Z') - Date.parse(b + 'T00:00:00Z')) / 86400000;
 
 async function main() {
   const t0 = Date.now();
   const dizin = await oku('benzer/dizin.json', { ligler: {} });
   dizin.ligler ||= {};
+  if (!ZORLA && dizin.guncelleme && Date.now() - Date.parse(dizin.guncelleme) < 20 * 3600000) {
+    console.log('Benzer maç geçmişi bugün zaten güncellendi; atlandı.');
+    return;
+  }
   const sz = sezonlar();
   const guncelSezon = sz[sz.length - 1];
   const fdLig = {};
@@ -140,7 +145,7 @@ async function main() {
   for (const [kod, adlar] of Object.entries(LIGLER)) {
     const eski = await oku(`benzer/${kod}.json`, null);
     const sezonVeri = {};
-    if (eski) for (const r of eski.maclar) (sezonVeri[r[11]] ||= []).push(r.slice(0, 11));
+    if (eski) for (const r of eski.maclar) (sezonVeri[r[SEZON]] ||= []).push(r.slice(0, SEZON));
     for (const s of sz) {
       const elde = sezonVeri[s] && sezonVeri[s].length;
       // Eski sezonlar bir kez indirilir; güncel ve bir önceki sezon her gün yenilenir
@@ -160,7 +165,7 @@ async function main() {
     dizin.ligler[kod] = { ad: adlar[0], adlar, mac: maclar.length, ilk: maclar[0][0], son: maclar[maclar.length - 1][0] };
   }
   dizin.guncelleme = new Date().toISOString();
-  dizin.sutunlar = ['tarih', 'ev', 'dep', 'evGol', 'depGol', 'evIY', 'depIY', 'p1', 'p0', 'p2', 'pUst25', 'sezon'];
+  dizin.sutunlar = ['tarih', 'ev', 'dep', 'evGol', 'depGol', 'evIY', 'depIY', 'o1', 'o0', 'o2', 'oUst25', 'oAlt25', 'evKorner', 'depKorner', 'evSari', 'depSari', 'evKirmizi', 'depKirmizi', 'sezon', 'oKGvar', 'oKGyok'];
   await yaz('benzer/dizin.json', dizin);
 
   // 2) Arşivdeki maçlara sonuç ekle
@@ -191,7 +196,7 @@ async function main() {
       }
       if (en && enPuan >= 0.6) {
         const r = en.r;
-        ev.s = [r[3], r[4], r[5], r[6]];
+        ev.s = [r[3], r[4], r[5], r[6], r[12], r[13], r[14], r[15], r[16], r[17]];
         ev.fd = en.anahtar;
         kullanilan.add(en.anahtar);
         eslesen++; degisti = true;
@@ -204,6 +209,34 @@ async function main() {
     }
   }
   await yaz('arsiv/dizin.json', adizin);
+
+  // 3) iddaa havuzu: arşivde sonucu olan maçlar, lig lig (football-data'da olmayan ligler için)
+  const havuz = {};
+  for (const gun of gunler) {
+    const a = await oku(`arsiv/${gun}.json`, null);
+    if (!a) continue;
+    for (const ev of Object.values(a.events)) {
+      if (!ev.s || !ev.ln) continue;
+      const ms = ev.m && ev.m['1_1_'];
+      const k = (n, i) => (ms && ms[n] ? (ms[n][3] ?? ms[n][2] ?? null) : null);
+      const o = ['1', '0', '2'].map((n) => k(n));
+      if (o.some((x) => !x)) continue;
+      const au = ev.m['2_101_2.5'] || {}, kg = ev.m['2_89_'] || {};
+      const kap = (r) => (r ? (r[3] ?? r[2]) : null);
+      const s = ev.s;
+      (havuz[ev.ln] ||= []).push([gun, ev.h, ev.a, s[0], s[1], s[2] ?? null, s[3] ?? null, o[0], o[1], o[2], kap(au['Üst']), kap(au['Alt']),
+        s[4] ?? null, s[5] ?? null, s[6] ?? null, s[7] ?? null, s[8] ?? null, s[9] ?? null, gun.slice(0, 7), kap(kg['Var']), kap(kg['Yok'])]);
+    }
+  }
+  dizin.iddaa = {};
+  let hi = 0;
+  for (const [ln, maclar] of Object.entries(havuz)) {
+    const dosya = 'i' + (++hi);
+    maclar.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    await yaz(`benzer/${dosya}.json`, { ad: ln, kaynak: 'iddaa', maclar });
+    dizin.iddaa[ln] = { dosya, mac: maclar.length };
+  }
+  await yaz('benzer/dizin.json', dizin);
   console.log(`football-data: ${Object.keys(fdLig).length} lig, ${Object.values(fdLig).reduce((s, m) => s + m.length, 0)} maç (${indirilen} dosya indirildi). Arşiv: ${denenen} maç denendi, ${eslesen} sonuç eklendi. ${Math.round((Date.now() - t0) / 1000)} sn.`);
 }
 

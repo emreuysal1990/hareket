@@ -111,6 +111,24 @@ select{width:100%;min-width:0;appearance:none;-webkit-appearance:none;background
 .out .ft{font-family:var(--f-mono);font-size:12px}
 .out .p{font-weight:600;font-size:12px}
 
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;color:var(--muted)}
+.tabs button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.bz-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px}
+.bz-ctl select{width:auto;padding:6px 28px 6px 10px;font-size:13px}
+.bz-ctl label{display:inline-flex;align-items:center;gap:6px}
+.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table.bz{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+table.bz th,table.bz td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+table.bz th{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);background:var(--raised)}
+table.bz td.l,table.bz th.l{text-align:left}
+table.bz tr.focus td{background:var(--note-bg);color:var(--note-ink);font-weight:600}
+table.bz tr:last-child td{border-bottom:0}
+.val{background:var(--down-bg);color:var(--down);font-weight:700;border-radius:5px;padding:0 5px}
+.res{display:inline-block;font-family:var(--f-mono);font-size:12.5px;font-weight:600;padding:1px 6px;border-radius:5px;background:var(--raised);border:1px solid var(--line);white-space:nowrap}
+.hit{color:var(--down);font-weight:700}.miss{color:var(--up);font-weight:700}
+.sum{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13.5px;color:var(--ink)}
+.common{display:flex;flex-wrap:wrap;gap:6px}
 .empty{background:var(--surface);border:1px dashed var(--line);border-radius:12px;padding:22px 16px;text-align:center;color:var(--muted)}
 .more{display:block;margin:14px auto 0}
 .foot{padding-block:28px 40px;color:var(--muted);font-size:13px;display:grid;gap:6px;max-width:70ch}
@@ -274,6 +292,10 @@ select{width:100%;min-width:0;appearance:none;-webkit-appearance:none;background
   let MAIN = null, DEMO = false, NOW = Date.now();
   let DETAIL = null, detailLoading = null;
   let INDEX = null;
+  let BENZ = { ligler: {}, iddaa: {} };
+  const POOLS = {};
+  const TAB = new Map(); // maç -> 'oran' | 'benzer'
+  const BZ = Object.assign({ tol: 3, au: true, sez: 'all' }, LS.get('oh2.bz', {}));
   const ARCH = {}; // gun -> {events}, gun+'-detay' -> {events}
   let SAVED = LS.get('oh2.kayit', null);
   const open = new Set();
@@ -293,8 +315,9 @@ select{width:100%;min-width:0;appearance:none;-webkit-appearance:none;background
     }
   }
   async function loadIndex() {
-    if (DEMO) { INDEX = { gunler: {} }; return; }
+    if (DEMO) { INDEX = { gunler: {} }; BENZ = { ligler: {}, iddaa: {} }; return; }
     try { INDEX = await getJson('arsiv/dizin.json', true); } catch { INDEX = { gunler: {} }; }
+    try { BENZ = await getJson('benzer/dizin.json', true); } catch { BENZ = { ligler: {}, iddaa: {} }; }
   }
   function ensureDetail() {
     if (DETAIL || DEMO) return Promise.resolve();
@@ -423,6 +446,198 @@ select{width:100%;min-width:0;appearance:none;-webkit-appearance:none;background
     return `<svg class="spark" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polygon points="${area}" fill="currentColor" opacity=".13"/><polyline points="${line}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="${sx(last[0]).toFixed(1)}" cy="${sy(last[1]).toFixed(1)}" r="2.4" fill="currentColor"/></svg>`;
   }
 
+  // ---------- Sonuç: seçilen sonuç tuttu mu? ----------
+  // s = [evGol, depGol, evİY, depİY, ...]; bilinmeyen pazarda null
+  function tuttu(s, pk, n) {
+    if (!s || s[0] == null) return null;
+    const [fh, fa, hh, ha] = s;
+    const { ts, sov } = splitKey(pk);
+    const x = Number(sov);
+    const tot = fh + fa, iyOk = hh != null && ha != null;
+    const r = resOf(fh, fa), ri = iyOk ? resOf(hh, ha) : null;
+    const kg = fh > 0 && fa > 0;
+    const ve = (t) => String(n).split(' ve ');
+    switch (ts) {
+      case '1_1': return n === r;
+      case '2_88': return iyOk ? n === ri : null;
+      case '2_36': return iyOk ? n === resOf(fh - hh, fa - ha) : null;
+      case '2_92': return ve().includes(r);
+      case '2_77': return iyOk ? ve().includes(ri) : null;
+      case '2_101': return n === 'Üst' ? tot > x : n === 'Alt' ? tot < x : null;
+      case '2_60': return iyOk ? (n === 'Üst' ? hh + ha > x : hh + ha < x) : null;
+      case '2_603': return n === 'Üst' ? fh > x : fh < x;
+      case '2_604': return n === 'Üst' ? fa > x : fa < x;
+      case '2_722': return iyOk ? (n === 'Üst' ? hh > x : hh < x) : null;
+      case '2_723': return iyOk ? (n === 'Üst' ? ha > x : ha < x) : null;
+      case '2_89': return n === 'Var' ? kg : !kg;
+      case '2_720': return iyOk ? (n === 'Var') === (hh > 0 && ha > 0) : null;
+      case '2_91': return n === 'Tek' ? tot % 2 === 1 : tot % 2 === 0;
+      case '2_4': { const m = /^(\d+)(?:-(\d+))?(\+)?/.exec(n); if (!m) return null; const a = +m[1], b = m[3] ? 99 : +(m[2] ?? m[1]); return tot >= a && tot <= b; }
+      case '2_90': return iyOk ? n === `${ri}/${r}` : null;
+      case '2_7': { const [a, b] = ve(); return a === r && (b === 'Üst' ? tot > x : tot < x); }
+      case '2_698': { const [a, b] = ve(); return a === r && (b === 'Var') === kg; }
+      case '2_700': { const [a, b] = ve(); return (a === 'Üst' ? tot > x : tot < x) && (b === 'Var') === kg; }
+      case '2_699': { if (!iyOk) return null; const [a, b] = ve(); return a === ri && (b === 'Var') === (hh > 0 && ha > 0); }
+      case '2_100': return n === resOf(fh + x, fa);
+      case '2_6': { if (!iyOk) return null; const g1 = hh + ha, g2 = tot - g1; return n === (g1 > g2 ? '1.' : g1 === g2 ? 'Eşit' : '2.'); }
+      case '2_69': return iyOk ? (n === 'Evet') === (hh > ha && fh - hh > fa - ha) : null;
+      case '2_72': return iyOk ? (n === 'Evet') === (ha > hh && fa - ha > fh - hh) : null;
+      case '2_48': return s[4] == null ? null : (n === 'Üst' ? s[4] + s[5] > x : s[4] + s[5] < x);
+      case '2_49': return null;
+      default: return null;
+    }
+  }
+
+  // ---------- Benzer oranlı maçlar ----------
+  const HARIC = /Women|Kadın|Kadınlar|\bU\s?\d{2}\b|Genç|Ümit|Rezerv|Reserve|Youth|Futsal|Plaj|Haftalık|Günlük|Kim Olur|Özel/i;
+  function poolFor(ln) {
+    if (!ln) return null;
+    if (!HARIC.test(ln)) for (const [kod, l] of Object.entries(BENZ.ligler || {})) for (const ad of (l.adlar || [l.ad])) if (ln === ad || ln.startsWith(ad + ',')) return { file: kod, kaynak: 'fd', mac: l.mac };
+    const i = BENZ.iddaa && BENZ.iddaa[ln];
+    return i ? { file: i.dosya, kaynak: 'iddaa', mac: i.mac } : null;
+  }
+  async function ensurePool(file) {
+    if (POOLS[file]) return POOLS[file];
+    try { POOLS[file] = await getJson(`benzer/${file}.json`); } catch { POOLS[file] = { maclar: [] }; }
+    return POOLS[file];
+  }
+  const norm3 = (a, b, c) => { if (!a || !b || !c) return null; const x = [1 / a, 1 / b, 1 / c]; const t = x[0] + x[1] + x[2]; return x.map((v) => v / t); };
+  const norm2 = (a, b) => { if (!a || !b) return null; const x = [1 / a, 1 / b]; const t = x[0] + x[1]; return x[0] / t; };
+  // Maçın o anki (ya da kapanış) oranı
+  function curOdd(it, pk, n) {
+    const rec = recOf(it, pk, n);
+    if (!rec) return null;
+    return fromTo(rec)[1];
+  }
+  const resOf = (h, a) => (h > a ? '1' : h === a ? '0' : '2');
+  // Geçmiş maç satırı: [tarih, ev, dep, evG, depG, evİY, depİY, o1, o0, o2, oÜ, oA, evK, depK, evS, depS, evKır, depKır, sezon, oKGv, oKGy]
+  const STATS = [
+    { g: 'Maç sonucu', ad: 'MS 1', f: (r) => r[3] > r[4], pk: '1_1_', n: '1' },
+    { g: 'Maç sonucu', ad: 'MS 0', f: (r) => r[3] === r[4], pk: '1_1_', n: '0' },
+    { g: 'Maç sonucu', ad: 'MS 2', f: (r) => r[3] < r[4], pk: '1_1_', n: '2' },
+    { g: 'İlk yarı', ad: 'İY 1', f: (r) => (r[5] == null ? null : r[5] > r[6]), pk: '2_88_', n: '1' },
+    { g: 'İlk yarı', ad: 'İY 0', f: (r) => (r[5] == null ? null : r[5] === r[6]), pk: '2_88_', n: '0' },
+    { g: 'İlk yarı', ad: 'İY 2', f: (r) => (r[5] == null ? null : r[5] < r[6]), pk: '2_88_', n: '2' },
+    { g: 'Gol', ad: '1,5 Üst', f: (r) => r[3] + r[4] > 1.5, pk: '2_101_1.5', n: 'Üst' },
+    { g: 'Gol', ad: '2,5 Üst', f: (r) => r[3] + r[4] > 2.5, pk: '2_101_2.5', n: 'Üst' },
+    { g: 'Gol', ad: '2,5 Alt', f: (r) => r[3] + r[4] < 2.5, pk: '2_101_2.5', n: 'Alt' },
+    { g: 'Gol', ad: '3,5 Üst', f: (r) => r[3] + r[4] > 3.5, pk: '2_101_3.5', n: 'Üst' },
+    { g: 'Gol', ad: 'KG Var', f: (r) => r[3] > 0 && r[4] > 0, pk: '2_89_', n: 'Var' },
+    { g: 'Gol', ad: 'KG Yok', f: (r) => !(r[3] > 0 && r[4] > 0), pk: '2_89_', n: 'Yok' },
+    { g: 'Gol', ad: 'İY 0,5 Üst', f: (r) => (r[5] == null ? null : r[5] + r[6] > 0.5), pk: '2_60_0.5', n: 'Üst' },
+    { g: 'Gol', ad: 'İY 1,5 Üst', f: (r) => (r[5] == null ? null : r[5] + r[6] > 1.5), pk: '2_60_1.5', n: 'Üst' },
+    { g: 'Gol', ad: 'Ev sahibi gol atar', f: (r) => r[3] > 0, pk: '2_603_0.5', n: 'Üst' },
+    { g: 'Gol', ad: 'Deplasman gol atar', f: (r) => r[4] > 0, pk: '2_604_0.5', n: 'Üst' },
+    { g: 'Toplam gol', ad: '0-1 gol', f: (r) => r[3] + r[4] <= 1, pk: '2_4_', n: '0-1 gol' },
+    { g: 'Toplam gol', ad: '2-3 gol', f: (r) => r[3] + r[4] >= 2 && r[3] + r[4] <= 3, pk: '2_4_', n: '2-3 gol' },
+    { g: 'Toplam gol', ad: '4-5 gol', f: (r) => r[3] + r[4] >= 4 && r[3] + r[4] <= 5, pk: '2_4_', n: '4-5 gol' },
+    { g: 'Toplam gol', ad: '6+ gol', f: (r) => r[3] + r[4] >= 6, pk: '2_4_', n: '6+ gol' },
+  ];
+  // Wilson alt sınırı (%80 güven): küçük örneklerde aşırı iyimserliği törpüler
+  function wilsonLow(k, n, z = 1.2816) {
+    if (!n) return 0;
+    const p = k / n, d = 1 + (z * z) / n;
+    return (p + (z * z) / (2 * n) - z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / d;
+  }
+  // Sezon içi puan durumu (maç tarihinden önceki maçlarla)
+  function standings(rows, sezon, date) {
+    const t = new Map();
+    const g = (n) => { if (!t.has(n)) t.set(n, { n, p: 0, av: 0, o: 0, gf: 0, ga: 0 }); return t.get(n); };
+    for (const r of rows) {
+      if (r[18] !== sezon || r[0] >= date) continue;
+      const h = g(r[1]), a = g(r[2]);
+      h.o++; a.o++; h.gf += r[3]; h.ga += r[4]; a.gf += r[4]; a.ga += r[3];
+      if (r[3] > r[4]) h.p += 3; else if (r[3] < r[4]) a.p += 3; else { h.p++; a.p++; }
+    }
+    const list = [...t.values()].sort((x, y) => y.p - x.p || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf);
+    const pos = new Map(list.map((x, i) => [x.n, i + 1]));
+    return { pos, size: list.length, team: (n) => t.get(n) };
+  }
+
+  function benzerHtml(it) {
+    const pf = poolFor(it.ev.ln);
+    if (!pf) return `<p>Bu lig için henüz geçmiş sonuç yok. Benzer maçlar, football-data.co.uk'taki 22 lig için yıllar geriye, diğer liglerde bu sistemin kaydettiği maçlar biriktikçe gösterilir.</p>`;
+    const pool = POOLS[pf.file];
+    if (!pool) { ensurePool(pf.file).then(render); return '<p>Geçmiş maçlar yükleniyor…</p>'; }
+    const o = ['1', '0', '2'].map((n) => curOdd(it, '1_1_', n));
+    const P = norm3(o[0], o[1], o[2]);
+    if (!P) return '<p>Bu maçın maç sonucu oranı olmadığı için benzer maç aranamıyor.</p>';
+    const ou = [curOdd(it, '2_101_2.5', 'Üst'), curOdd(it, '2_101_2.5', 'Alt')];
+    const PU = norm2(ou[0], ou[1]);
+    const kg = [curOdd(it, '2_89_', 'Var'), curOdd(it, '2_89_', 'Yok')];
+    const date = dayKey(Date.parse(it.ev.d));
+    const tol = BZ.tol / 100;
+    const useAU = BZ.au && PU != null;
+    const seasons = [...new Set(pool.maclar.map((r) => r[18]))].sort();
+    const minSez = BZ.sez === 'all' ? '' : seasons[Math.max(0, seasons.length - Number(BZ.sez))];
+    const cand = [];
+    for (const r of pool.maclar) {
+      if (r[0] >= date || (minSez && r[18] < minSez)) continue;
+      const q = norm3(r[7], r[8], r[9]);
+      if (!q) continue;
+      let d = Math.max(Math.abs(q[0] - P[0]), Math.abs(q[1] - P[1]), Math.abs(q[2] - P[2]));
+      if (useAU) { const qu = norm2(r[10], r[11]); if (qu == null) continue; d = Math.max(d, Math.abs(qu - PU)); }
+      if (d <= tol) cand.push({ r, d, q });
+    }
+    cand.sort((a, b) => a.d - b.d || (a.r[0] < b.r[0] ? 1 : -1));
+    const n = cand.length;
+    const pct = (x) => Math.round(x * 100);
+    const kaynakTxt = pf.kaynak === 'fd'
+      ? `Kaynak: football-data.co.uk, ${esc(it.ev.ln)} (${pool.maclar.length} maç, ${seasons.length} sezon). Benzerlik kapanış ortalama oranlarından marjı arındırılmış ihtimallerle ölçülür.`
+      : `Kaynak: bu sistemin kaydettiği iddaa kapanış oranları ve sonuçları (${pool.maclar.length} maç).`;
+    const ctl = `<div class="bz-ctl">
+      <label>Yakınlık <select data-bz="tol">${[1, 2, 3, 4, 5, 7].map((v) => `<option value="${v}"${BZ.tol === v ? ' selected' : ''}>±${v} puan</option>`).join('')}</select></label>
+      <label>Sezon <select data-bz="sez">${[['all', 'Tümü'], ['3', 'Son 3'], ['2', 'Son 2'], ['1', 'Bu sezon']].map(([v, t]) => `<option value="${v}"${String(BZ.sez) === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      ${PU != null ? `<label><input type="checkbox" data-bz="au"${BZ.au ? ' checked' : ''}> Alt/Üst oranı da benzer olsun</label>` : ''}
+    </div>`;
+    const focus = `<tr class="focus"><td class="l">Bu maç</td><td>${pct(P[0])}-${pct(P[1])}-${pct(P[2])}</td><td></td><td></td><td class="l">${esc(it.ev.h)} – ${esc(it.ev.a)}${it.ev.s ? ` <span class="res">${it.ev.s[0]}-${it.ev.s[1]}</span>` : ''}</td><td></td><td>${o.map(odd).join(' ')}</td><td>${ou[0] ? odd(ou[1]) + ' ' + odd(ou[0]) : '–'}</td><td>${kg[0] ? odd(kg[0]) + ' ' + odd(kg[1]) : '–'}</td><td></td><td></td><td></td></tr>`;
+    if (!n) return `${ctl}<p>${kaynakTxt}</p><div class="empty">Bu yakınlıkta geçmiş maç bulunamadı. Yakınlığı artırmayı ya da Alt/Üst şartını kaldırmayı dene.</div>`;
+
+    // İstatistikler
+    const rows = STATS.map((st) => {
+      let k = 0, m = 0;
+      for (const c of cand) { const v = st.f(c.r); if (v == null) continue; m++; if (v) k++; }
+      if (!m) return '';
+      const od = curOdd(it, st.pk, st.n);
+      const imp = od ? 1 / od : null;
+      const lo = wilsonLow(k, m);
+      const deger = imp != null && m >= 15 && lo > imp && od >= 1.25;
+      return `<tr><td class="l">${st.ad}</td><td>${k}/${m}</td><td>${deger ? `<span class="val">%${pct(k / m)}</span>` : '%' + pct(k / m)}</td><td>${od ? odd(od) : '–'}</td><td>${imp != null ? '%' + pct(imp) : '–'}</td><td class="${imp == null ? '' : cls((k / m - imp) * 100)}">${imp != null ? ((k / m - imp) >= 0 ? '+' : '−') + Math.abs(pct(k / m - imp)) : ''}</td></tr>`;
+    }).join('');
+    // En sık skorlar ve İY/MS
+    const top = (fn) => { const c = new Map(); for (const x of cand) { const k = fn(x.r); if (k) c.set(k, (c.get(k) || 0) + 1); } return [...c.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k} <b>%${pct(v / n)}</b>`).join(' · '); };
+    const skor = top((r) => `${r[3]}-${r[4]}`);
+    const iyms = top((r) => (r[5] == null ? null : `${resOf(r[5], r[6])}/${resOf(r[3], r[4])}`));
+    const avg = (i, j) => { const v = cand.map((c) => c.r).filter((r) => r[i] != null && r[j] != null); return v.length ? nf1.format(v.reduce((s, r) => s + r[i] + r[j], 0) / v.length) : null; };
+    const kor = avg(12, 13), kart = avg(14, 15);
+    // En yakın 3 maçın hepsinde tutanlar (çok düşük oranlılar hariç)
+    const ilk3 = cand.slice(0, 3);
+    const ortak = ilk3.length === 3 ? STATS.filter((st) => ilk3.every((c) => st.f(c.r) === true)).map((st) => { const od = curOdd(it, st.pk, st.n); return od && od < 1.2 ? null : `<span class="out"><span class="n">${st.ad}</span><span class="ft">${od ? odd(od) : 'oran yok'}</span></span>`; }).filter(Boolean).join('') : '';
+
+    // Benzer maçlar tablosu
+    const stCache = new Map();
+    const list = cand.slice(0, 25).map(({ r, q }) => {
+      const key = r[18] + '|' + r[0];
+      if (!stCache.has(key)) stCache.set(key, standings(pool.maclar, r[18], r[0]));
+      const S = stCache.get(key);
+      const ph = S.pos.get(r[1]), pa = S.pos.get(r[2]);
+      const th = S.team(r[1]), ta = S.team(r[2]);
+      const ort = th && ta && th.o && ta.o ? `${nf2.format(th.gf / th.o)}-${nf2.format(ta.gf / ta.o)}` : '–';
+      const iy = r[5] == null ? '–' : `${r[5]}-${r[6]}`;
+      const im = r[5] == null ? '–' : `${resOf(r[5], r[6])}/${resOf(r[3], r[4])}`;
+      const d = new Date(r[0] + 'T12:00:00Z');
+      return `<tr><td class="l">${d.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'UTC' })}</td><td>${pct(q[0])}-${pct(q[1])}-${pct(q[2])}</td><td>${iy}</td><td><b>${r[3]}-${r[4]}</b></td><td class="l">${esc(r[1])} – ${esc(r[2])}</td><td>${ph && pa ? `${ph}/${pa}<small style="color:var(--muted)">·${S.size}</small>` : '–'}</td><td>${odd(r[7])} ${odd(r[8])} ${odd(r[9])}</td><td>${r[11] ? odd(r[11]) + ' ' + odd(r[10]) : '–'}</td><td>${r[19] ? odd(r[19]) + ' ' + odd(r[20]) : '–'}</td><td>${r[12] != null ? r[12] + '-' + r[13] : '–'}</td><td>${r[14] != null ? (r[14] + 2 * (r[16] || 0)) + '-' + (r[15] + 2 * (r[17] || 0)) : '–'}</td><td>${im}</td></tr>`;
+    }).join('');
+
+    return `${ctl}
+      <div class="sum"><b>${n}</b> benzer maç bulundu (oranlar ±${BZ.tol} puan içinde${useAU ? ', Alt/Üst dahil' : ''}). En sık skorlar: ${skor || '–'}${iyms ? `<br>En sık İY/MS: ${iyms}` : ''}${kor ? `<br>Ortalama korner ${kor}` : ''}${kart ? ` · ortalama kart ${kart}` : ''}${n < 15 ? '<br><b>Örnek az:</b> yüzdeler yanıltıcı olabilir.' : ''}</div>
+      ${ortak ? `<div class="mkt"><h4>En yakın 3 maçın hepsinde olan</h4><div class="common">${ortak}</div></div>` : ''}
+      <div class="tbl-wrap"><table class="bz"><thead><tr><th class="l">Sonuç</th><th>Tuttu</th><th>Benzer maçlarda</th><th>Bu maçta oran</th><th>Oranın ihtimali</th><th>Fark</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p><span class="val">Yeşil</span>: benzer maçlardaki oran, küçük örnek payı düşüldükten sonra bile iddaa oranının ima ettiği ihtimalden yüksek (en az 15 maç). Bu bir tahmin değil, geçmiş istatistiktir.</p>
+      <div class="tbl-wrap"><table class="bz"><thead><tr><th class="l">Tarih</th><th>Analiz %</th><th>İY</th><th>MS</th><th class="l">Benzer maç</th><th>Sıra</th><th>1 0 2</th><th>A Ü</th><th>KG V Y</th><th>Korner</th><th>Kart</th><th>İY/MS</th></tr></thead><tbody>${focus}${list}</tbody></table></div>
+      <p>${kaynakTxt} Sıra: maçtan önceki puan durumu (ev/dep · takım sayısı). Kart: sarı 1, kırmızı 2 puan.</p>`;
+  }
+
   function detailHtml(it) {
     const all = Object.assign({}, it.det || {}, it.m || {});
     const keys = Object.keys(all).sort((a, b) => marketRank(a) - marketRank(b) || marketName(a).localeCompare(marketName(b), 'tr'));
@@ -443,7 +658,10 @@ select{width:100%;min-width:0;appearance:none;-webkit-appearance:none;background
     const avail = archDay ? !!(INDEX && INDEX.gunler && INDEX.gunler[ui.day] && INDEX.gunler[ui.day].detay) : !DEMO;
     const needDet = !it.det && avail && !loaded;
     const btn = needDet ? `<button class="btn small" type="button" data-loaddet="1">Maç detayındaki pazarları da göster (korner, kart, skor…)</button>` : '';
-    return `<p>${info}</p>${btn}${parts || '<p>Bu maçta gösterilecek oran yok.</p>'}`;
+    const tab = TAB.get(it.id) || 'oran';
+    const tabs = DEMO ? '' : `<div class="tabs" role="group"><button type="button" data-tab="oran" aria-pressed="${tab === 'oran'}">Oran hareketleri</button><button type="button" data-tab="benzer" aria-pressed="${tab === 'benzer'}">Benzer oranlı maçlar</button></div>`;
+    if (tab === 'benzer') return tabs + benzerHtml(it);
+    return `${tabs}<p>${info}</p>${btn}${parts || '<p>Bu maçta gösterilecek oran yok.</p>'}`;
   }
 
   function fillSelect(sel, opts, value) {
@@ -563,7 +781,15 @@ select{width:100%;min-width:0;appearance:none;-webkit-appearance:none;background
       list.innerHTML = `<div class="empty">${msg}</div>`;
       $('#btnMore').hidden = true; return;
     }
-    list.innerHTML = all.slice(0, limit).map(({ it, best, moves }, i) => {
+    let ozet = '';
+    if (ui.mode === 'ak') {
+      let k = 0, m = 0, kazanc = 0, bekl = 0;
+      for (const { it, best } of all) { const t = tuttu(it.ev.s, ui.market, best.n); if (t == null) continue; m++; bekl += 1 / best.to; if (t) { k++; kazanc += best.to; } }
+      const sonucsuz = all.length - m;
+      if (m) ozet = `<div class="sum">Sonucu belli <b>${m}</b> maçta ${ui.dir === 'down' ? 'oranı en çok düşen' : 'oranı en çok yükselen'} sonuç <b>${k}</b> kez tuttu (%${Math.round((k / m) * 100)}). Kapanış oranlarına göre beklenen: %${Math.round((bekl / m) * 100)}. Hepsine kapanış oranıyla 1'er birim oynansaydı sonuç: <b class="${kazanc - m >= 0 ? 'hit' : 'miss'}">${kazanc - m >= 0 ? '+' : '−'}${nf2.format(Math.abs(kazanc - m))} birim</b>.${sonucsuz ? ` ${sonucsuz} maçın sonucu henüz yok.` : ''}</div>`;
+      else if (all.length) ozet = '<div class="sum">Bu maçların sonuçları henüz gelmedi. Sonuçlar maçtan birkaç saat sonra eklenir.</div>';
+    }
+    list.innerHTML = ozet + all.slice(0, limit).map(({ it, best, moves }, i) => {
       const ev = it.ev;
       const dirCls = best.pct < 0 ? 'down' : 'up';
       const others = moves.filter((m) => m.n !== best.n).slice(0, 8).map((m) => `<span>${esc(m.n)} <span class="${cls(m.pct)}">${pctTxt(m.pct)}</span></span>`).join('');
@@ -573,9 +799,9 @@ select{width:100%;min-width:0;appearance:none;-webkit-appearance:none;background
           <span class="rank">${i + 1}</span>
           <span class="meta">${esc(when(ev.d))} · ${esc(ev.ln || 'Lig bilinmiyor')}</span>
           <span class="big"><span class="pct">${best.pct < 0 ? '▼' : '▲'} ${pctTxt(best.pct).replace(/^[+−]/, '')}</span>${ev.mbc ? `<span class="nb">MBS ${esc(ev.mbc)}</span>` : ''}</span>
-          <span class="teams">${esc(ev.h)} – ${esc(ev.a)}</span>
+          <span class="teams">${esc(ev.h)} – ${esc(ev.a)}${ev.s ? ` <span class="res">${ev.s[0]}-${ev.s[1]}${ev.s[2] != null ? ` (${ev.s[2]}-${ev.s[3]})` : ''}</span>` : ''}</span>
           <span class="line3">
-            <span class="pick"><span class="tag">${esc(best.n)}</span><span class="odds">${odd(best.from)} → ${odd(best.to)}</span></span>
+            <span class="pick"><span class="tag">${esc(best.n)}</span><span class="odds">${odd(best.from)} → ${odd(best.to)}</span>${(() => { const t = ev.s ? tuttu(ev.s, ui.market, best.n) : null; return t == null ? '' : t ? '<span class="hit">✓ tuttu</span>' : '<span class="miss">✗ tutmadı</span>'; })()}</span>
             ${ui.mode === 'kg' ? '' : spark(best.rec)}
             ${others ? `<span class="others">${others}</span>` : ''}
           </span>
@@ -621,7 +847,20 @@ select{width:100%;min-width:0;appearance:none;-webkit-appearance:none;background
     ui.outs = cur.length === all.length ? null : cur;
     saveUi(); render();
   });
+  const refreshDetail = (row) => {
+    const id = row.dataset.id; const it = pool().find((x) => x.id === id);
+    if (it) row.querySelector('.detail').innerHTML = detailHtml(it);
+  };
+  $('#list').addEventListener('change', (e) => {
+    const c = e.target.closest('[data-bz]'); if (!c) return;
+    const k = c.dataset.bz;
+    BZ[k] = k === 'au' ? c.checked : k === 'tol' ? Number(c.value) : c.value;
+    LS.set('oh2.bz', BZ);
+    refreshDetail(c.closest('.row'));
+  });
   $('#list').addEventListener('click', (e) => {
+    const tb = e.target.closest('[data-tab]');
+    if (tb) { const row = tb.closest('.row'); TAB.set(row.dataset.id, tb.dataset.tab); refreshDetail(row); return; }
     if (e.target.closest('[data-loaddet]')) { ensureDetailFor(); return; }
     const btn = e.target.closest('.row-main'); if (!btn) return;
     const row = btn.closest('.row'); const id = row.dataset.id;

@@ -79,6 +79,30 @@ function pazarlariIsle(hedef, pazarlar, mk, sadece) {
   return degisen;
 }
 
+// iddaa'nın sonuç servisi (son birkaç gün): skor, ilk yarı, korner, kart
+async function sonuclariAl(gunSayisi) {
+  const out = new Map();
+  for (let g = 0; g < gunSayisi; g++) {
+    const gun = gunAnahtari(new Date(SIMDI - g * 86400000).toISOString());
+    try {
+      const r = await fetch(`https://statisticsv2.iddaa.com/live-results?sportId=1&date=${gun}`, { headers: BASLIK, signal: AbortSignal.timeout(30000) });
+      if (!r.ok) continue;
+      const j = await r.json();
+      const sc = j?.data?.sc || {};
+      for (const e of j?.data?.events || []) {
+        const x = sc[e.eventId] || sc[String(e.eventId)];
+        if (!x || !x.ht || !x.at) continue;
+        if ((e.eventDate || 0) * 1000 + 105 * 60000 > SIMDI) continue; // bitmemiş olabilir
+        const h = x.ht, a = x.at;
+        const fh = h.r ?? h.c, fa = a.r ?? a.c;
+        if (fh == null || fa == null) continue;
+        out.set(String(e.eventId), [fh, fa, h.ht ?? null, a.ht ?? null, h.co ?? null, a.co ?? null, h.yc ?? null, a.yc ?? null, h.rc ?? null, a.rc ?? null]);
+      }
+    } catch { /* sonuç alınamazsa bir sonraki çalışmada tekrar denenir */ }
+  }
+  return out;
+}
+
 async function arsiveYaz(gruplar, ek) {
   const dizin = await oku('arsiv/dizin.json', { gunler: {} });
   dizin.gunler ||= {};
@@ -209,14 +233,37 @@ async function main() {
     if (arsivListe.size) await arsiveYaz(arsivListe, '');
     if (arsivDetay.size) await arsiveYaz(arsivDetay, '-detay');
 
+    // 6) Sonuçlar: başlamış maçlara skor yaz (ana dosya + arşiv gün dosyaları)
+    let sonucSay = 0;
+    const sonuclar = await sonuclariAl(3);
+    if (sonuclar.size) {
+      for (const [id, ev] of Object.entries(durum.events)) if (sonuclar.has(id)) ev.s = sonuclar.get(id);
+      const gunler = new Set();
+      for (const ev of Object.values(durum.events)) if (ev.s) gunler.add(gunAnahtari(ev.d));
+      for (let g = 0; g < 4; g++) gunler.add(gunAnahtari(new Date(SIMDI - g * 86400000).toISOString()));
+      const adz = await oku('arsiv/dizin.json', { gunler: {} });
+      for (const gun of gunler) {
+        if (!adz.gunler?.[gun]) continue;
+        const a = await oku(`arsiv/${gun}.json`, null);
+        if (!a) continue;
+        let deg = false;
+        for (const [id, ev] of Object.entries(a.events)) {
+          const s = sonuclar.get(id);
+          if (s && JSON.stringify(ev.s) !== JSON.stringify(s)) { ev.s = s; ev.fd = 'iddaa'; deg = true; sonucSay++; }
+        }
+        if (deg) { await yaz(`arsiv/${gun}.json`, a); adz.gunler[gun].sonuc = Object.values(a.events).filter((e) => e.s).length; }
+      }
+      await yaz('arsiv/dizin.json', adz);
+    }
+
     const gelecek = Object.values(durum.events).filter((ev) => Date.parse(ev.d) > SIMDI).length;
     durum.guncelleme = new Date(SIMDI).toISOString();
-    durum.calisma = { zaman: durum.guncelleme, bulten: olaylar.length, gelecek, yeniMac, degisen, detayOk, detayHata, detayDegisen, sureSn: Math.round((Date.now() - t0) / 1000) };
+    durum.calisma = { zaman: durum.guncelleme, bulten: olaylar.length, gelecek, yeniMac, degisen, detayOk, detayHata, detayDegisen, sonuc: sonucSay, sureSn: Math.round((Date.now() - t0) / 1000) };
     durum.hata = null;
     await yaz('oranlar.json', durum);
     detay.guncelleme = durum.guncelleme;
     await yaz('detay.json', detay);
-    console.log(`Bülten: ${olaylar.length} maç (${yeniMac} yeni), ${degisen} oran değişti. Detay: ${detayOk} tamam, ${detayHata} hata, ${detayDegisen} değişiklik. Arşiv: ${[...arsivListe.values()].reduce((s, m) => s + m.size, 0)} maç. ${durum.calisma.sureSn} sn.`);
+    console.log(`Bülten: ${olaylar.length} maç (${yeniMac} yeni), ${degisen} oran değişti. Detay: ${detayOk} tamam, ${detayHata} hata, ${detayDegisen} değişiklik. Arşiv: ${[...arsivListe.values()].reduce((s, m) => s + m.size, 0)} maç. Sonuç: ${sonucSay}. ${durum.calisma.sureSn} sn.`);
   } catch (e) {
     const ardArda = (durum.hata?.ardArda || 0) + 1;
     durum.hata = { mesaj: String(e.message || e), zaman: new Date(SIMDI).toISOString(), ardArda };

@@ -10,6 +10,10 @@ on:
         description: "30 Eylül 2026'dan beri olan açık arşivi de içe aktar (bir kez yeterli)"
         type: boolean
         default: false
+      benzer:
+        description: "Benzer maç geçmişini ve sonuçları şimdi yenile"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -21,7 +25,7 @@ concurrency:
 jobs:
   topla:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
@@ -45,6 +49,13 @@ jobs:
 
       - name: Oranları çek
         run: node scripts/iddaa-topla.mjs
+
+      # Günde bir: football-data geçmişi, arşive sonuç eşleştirme, iddaa havuzları
+      - name: Benzer maç geçmişi
+        continue-on-error: true
+        env:
+          ZORLA: ${{ inputs.benzer }}
+        run: node scripts/benzer-gecmis.mjs
 
       - name: Kaydet
         working-directory: veri

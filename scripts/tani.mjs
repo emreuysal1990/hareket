@@ -1,6 +1,0 @@
-const H = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130 Safari/537.36', Accept: 'application/json', Origin: 'https://www.iddaa.com', Referer: 'https://www.iddaa.com/' };
-async function j(d) { const r = await fetch(`https://statisticsv2.iddaa.com/live-results?sportId=1&date=${d}`, { headers: H }); const t = await r.text(); let o = null; try { o = JSON.parse(t); } catch {} return [r.status, t.length, o]; }
-const [s, n, o] = await j('2026-12-28');
-const d = o.data; console.log('anahtarlar', Object.keys(d));
-for (const k of Object.keys(d)) { const v = d[k]; if (v && typeof v === 'object') { const ks = Array.isArray(v) ? v : Object.values(v); console.log(k, Array.isArray(v) ? 'dizi' : 'nesne', ks.length, JSON.stringify(ks[0]).slice(0, 1500)); } }
-for (const t of ['2026-12-27', '2026-11-15', '2026-10-01', '2026-09-30', '2026-06-01', '2026-03-15', '2026-01-10', '2025-10-01', '2024-05-01']) { const [s2, n2, o2] = await j(t); const ev = o2?.data && Object.values(o2.data).find((v) => v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0 && JSON.stringify(Object.values(v)[0]).includes('hn')); console.log(t, s2, n2, 'olay:', ev ? Object.keys(ev).length : (o2?.data?.events?.length ?? '?')); }

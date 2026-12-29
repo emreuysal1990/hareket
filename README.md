@@ -17,6 +17,12 @@ iddaa bültenindeki futbol maçlarının açılış, güncel ve kapanış oranla
   - `detay.json` — maç detayı pazarları
   - `arsiv/GGGG-AA-GG.json` ve `arsiv/GGGG-AA-GG-detay.json` — biten maçların açılış/kapanış oranları
 
+## Sonuçlar ve benzer oranlı maçlar
+
+- Skorlar iddaa'nın sonuç servisinden (son 3 gün, tüm ligler; ilk yarı, korner, kart dahil) her çalışmada eklenir.
+- `scripts/benzer-gecmis.mjs` günde bir football-data.co.uk'tan 22 ligin son 8 sezonunu indirir (`veri/benzer/`), arşivdeki eski maçlara skor eşleştirir ve diğer ligler için arşivden iddaa havuzları oluşturur.
+- Sayfada bir maça dokunup "Benzer oranlı maçlar" sekmesi açılınca aynı ligde 1-0-2 (ve istenirse Alt/Üst) ihtimalleri yakın geçmiş maçlar, sonuç istatistikleri ve iddaa oranıyla karşılaştırması gösterilir.
+
 ## Geçmiş
 
 Actions → **İddaa Oranları** → Run workflow → "30 Eylül 2026'dan beri olan açık arşivi de içe aktar" seçilirse, açık bir projenin (Armann13/valuebet) 3 saatte bir tuttuğu kayıtlardan 22 lig, Avrupa kupaları ve milli maçların açılış/kapanış oranları arşive eklenir.
