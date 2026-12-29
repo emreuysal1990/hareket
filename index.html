@@ -129,6 +129,8 @@ table.bz tr:last-child td{border-bottom:0}
 .hit{color:var(--down);font-weight:700}.miss{color:var(--up);font-weight:700}
 .sum{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13.5px;color:var(--ink)}
 .common{display:flex;flex-wrap:wrap;gap:6px}
+.won{background:var(--down-bg);color:var(--down);font-weight:700;border-radius:4px;padding:0 3px}
+.odl{display:inline-flex;gap:4px}
 .kbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:15;display:flex;align-items:center;gap:10px;background:var(--accent);color:var(--accent-ink);border:0;border-radius:999px;padding:11px 18px;font-weight:600;font-size:14.5px;cursor:pointer;box-shadow:0 6px 22px rgba(0,0,0,.25);max-width:calc(100% - 32px);white-space:nowrap}
 .kbar .badge{background:var(--accent-ink);color:var(--accent);border-radius:999px;padding:0 8px;font-size:13px}
 button.out{cursor:pointer;text-align:left;font:inherit;color:inherit}
@@ -651,8 +653,14 @@ button.out.sec{border-color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--acc
       const ort = th && ta && th.o && ta.o ? `${nf2.format(th.gf / th.o)}-${nf2.format(ta.gf / ta.o)}` : '–';
       const iy = r[5] == null ? '–' : `${r[5]}-${r[6]}`;
       const im = r[5] == null ? '–' : `${resOf(r[5], r[6])}/${resOf(r[3], r[4])}`;
+      // Gerçekleşen sonucun oranı yeşil işaretlenir
+      const w = (v, ok) => `<span${ok ? ' class="won"' : ''}>${odd(v)}</span>`;
+      const msr = resOf(r[3], r[4]), tg = r[3] + r[4], kgv = r[3] > 0 && r[4] > 0;
+      const ms3 = `<span class="odl">${w(r[7], msr === '1')}${w(r[8], msr === '0')}${w(r[9], msr === '2')}</span>`;
+      const au2 = r[11] ? `<span class="odl">${w(r[11], tg < 2.5)}${w(r[10], tg > 2.5)}</span>` : `<span class="odl"><span${tg < 2.5 ? ' class="won"' : ''}>A</span><span${tg > 2.5 ? ' class="won"' : ''}>Ü</span></span>`;
+      const kg2 = r[19] ? `<span class="odl">${w(r[19], kgv)}${w(r[20], !kgv)}</span>` : `<span class="odl"><span${kgv ? ' class="won"' : ''}>Var</span><span${!kgv ? ' class="won"' : ''}>Yok</span></span>`;
       const d = new Date(r[0] + 'T12:00:00Z');
-      return `<tr><td class="l">${d.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'UTC' })}</td><td>${pct(q[0])}-${pct(q[1])}-${pct(q[2])}</td><td>${iy}</td><td><b>${r[3]}-${r[4]}</b></td><td class="l">${esc(r[1])} – ${esc(r[2])}</td><td>${ph && pa ? `${ph}/${pa}<small style="color:var(--muted)">·${S.size}</small>` : '–'}</td><td>${odd(r[7])} ${odd(r[8])} ${odd(r[9])}</td><td>${r[11] ? odd(r[11]) + ' ' + odd(r[10]) : '–'}</td><td>${r[19] ? odd(r[19]) + ' ' + odd(r[20]) : '–'}</td><td>${r[12] != null ? r[12] + '-' + r[13] : '–'}</td><td>${r[14] != null ? (r[14] + 2 * (r[16] || 0)) + '-' + (r[15] + 2 * (r[17] || 0)) : '–'}</td><td>${im}</td></tr>`;
+      return `<tr><td class="l">${d.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'UTC' })}</td><td>${pct(q[0])}-${pct(q[1])}-${pct(q[2])}</td><td>${iy}</td><td><b>${r[3]}-${r[4]}</b></td><td class="l">${esc(r[1])} – ${esc(r[2])}</td><td>${ph && pa ? `${ph}/${pa}<small style="color:var(--muted)">·${S.size}</small>` : '–'}</td><td>${ms3}</td><td>${au2}</td><td>${kg2}</td><td>${r[12] != null ? r[12] + '-' + r[13] : '–'}</td><td>${r[14] != null ? (r[14] + 2 * (r[16] || 0)) + '-' + (r[15] + 2 * (r[17] || 0)) : '–'}</td><td>${im}</td></tr>`;
     }).join('');
 
     return `${ctl}
@@ -660,8 +668,8 @@ button.out.sec{border-color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--acc
       ${ortak ? `<div class="mkt"><h4>En yakın 3 maçın hepsinde olan</h4><div class="common">${ortak}</div></div>` : ''}
       <div class="tbl-wrap"><table class="bz"><thead><tr><th class="l">Sonuç</th><th>Tuttu</th><th>Benzer maçlarda</th><th>Bu maçta oran</th><th>Oranın ihtimali</th><th>Fark</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p><span class="val">Yeşil</span>: benzer maçlardaki oran, küçük örnek payı düşüldükten sonra bile iddaa oranının ima ettiği ihtimalden yüksek (en az 15 maç). Bu bir tahmin değil, geçmiş istatistiktir.</p>
-      <div class="tbl-wrap"><table class="bz"><thead><tr><th class="l">Tarih</th><th>Analiz %</th><th>İY</th><th>MS</th><th class="l">Benzer maç</th><th>Sıra</th><th>1 0 2</th><th>A Ü</th><th>KG V Y</th><th>Korner</th><th>Kart</th><th>İY/MS</th></tr></thead><tbody>${focus}${list}</tbody></table></div>
-      <p>${kaynakTxt} Sıra: maçtan önceki puan durumu (ev/dep · takım sayısı). Kart: sarı 1, kırmızı 2 puan.</p>`;
+      <div class="tbl-wrap"><table class="bz"><thead><tr><th class="l">Tarih</th><th>Analiz %</th><th>İY</th><th>MS</th><th class="l">Benzer maç</th><th>Sıra</th><th>MS 1 0 2</th><th>2,5 A Ü</th><th>KG Var Yok</th><th>Korner</th><th>Kart</th><th>İY/MS</th></tr></thead><tbody>${focus}${list}</tbody></table></div>
+      <p>${kaynakTxt} Yeşil: o maçta tutan sonuç. Sıra: maçtan önceki puan durumu (ev/dep · takım sayısı). Kart: sarı 1, kırmızı 2 puan. KG oranı football-data'da olmadığından bu liglerde yalnızca sonuç işaretlenir.</p>`;
   }
 
   function detailHtml(it) {
