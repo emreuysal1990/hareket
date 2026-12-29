@@ -129,6 +129,20 @@ table.bz tr:last-child td{border-bottom:0}
 .hit{color:var(--down);font-weight:700}.miss{color:var(--up);font-weight:700}
 .sum{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13.5px;color:var(--ink)}
 .common{display:flex;flex-wrap:wrap;gap:6px}
+.kbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:15;display:flex;align-items:center;gap:10px;background:var(--accent);color:var(--accent-ink);border:0;border-radius:999px;padding:11px 18px;font-weight:600;font-size:14.5px;cursor:pointer;box-shadow:0 6px 22px rgba(0,0,0,.25);max-width:calc(100% - 32px);white-space:nowrap}
+.kbar .badge{background:var(--accent-ink);color:var(--accent);border-radius:999px;padding:0 8px;font-size:13px}
+button.out{cursor:pointer;text-align:left;font:inherit;color:inherit}
+button.out:hover{border-color:var(--accent)}
+button.out.sec{border-color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.addbtn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:1px 7px;font-weight:700;cursor:pointer;color:var(--accent)}
+.addbtn.sec{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.ksel{display:grid;grid-template-columns:1fr auto auto;gap:4px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.ksel small{color:var(--muted);display:block}
+.kx{border:0;background:transparent;font-size:18px;cursor:pointer;color:var(--muted);padding:0 4px}
+.kcard{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:4px;background:var(--raised)}
+.kcard .hd{display:flex;justify-content:space-between;gap:8px;font-weight:600;flex-wrap:wrap}
+.st-w{color:var(--down);font-weight:700}.st-l{color:var(--up);font-weight:700}.st-p{color:var(--muted);font-weight:600}
+.kstat{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted)}.kstat b{color:var(--ink)}
 .empty{background:var(--surface);border:1px dashed var(--line);border-radius:12px;padding:22px 16px;text-align:center;color:var(--muted)}
 .more{display:block;margin:14px auto 0}
 .foot{padding-block:28px 40px;color:var(--muted);font-size:13px;display:grid;gap:6px;max-width:70ch}
@@ -228,6 +242,18 @@ table.bz tr:last-child td{border-bottom:0}
       <button class="btn" id="btnClearMoment" type="button">Kayıtlı anı sil</button>
       <button class="btn" id="btnSetClose" type="button">Kapat</button>
     </div>
+  </div>
+</section>
+<button class="kbar" id="kbar" type="button" hidden><span>Kupon</span><span class="badge" id="kbarN">0</span><span id="kbarO"></span></button>
+<div class="sheet-bg" id="kBg" hidden></div>
+<section class="sheet" id="kSheet" hidden aria-labelledby="kTitle" role="dialog">
+  <div class="sheet-in">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 id="kTitle">Sanal kupon</h2><button class="btn small" id="kClose" type="button">Kapat</button></div>
+    <p>Para yatırılmaz; seçimlerini kaydeder, maçlar bitince sonucu kendisi işaretler. Kuponlar bu cihazda saklanır.</p>
+    <div id="kAktif"></div>
+    <h2 style="font-size:20px">Kuponlarım</h2>
+    <div class="kstat" id="kStat"></div>
+    <div id="kListe" style="display:grid;gap:8px"></div>
   </div>
 </section>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
@@ -602,7 +628,7 @@ table.bz tr:last-child td{border-bottom:0}
       const imp = od ? 1 / od : null;
       const lo = wilsonLow(k, m);
       const deger = imp != null && m >= 15 && lo > imp && od >= 1.25;
-      return `<tr><td class="l">${st.ad}</td><td>${k}/${m}</td><td>${deger ? `<span class="val">%${pct(k / m)}</span>` : '%' + pct(k / m)}</td><td>${od ? odd(od) : '–'}</td><td>${imp != null ? '%' + pct(imp) : '–'}</td><td class="${imp == null ? '' : cls((k / m - imp) * 100)}">${imp != null ? ((k / m - imp) >= 0 ? '+' : '−') + Math.abs(pct(k / m - imp)) : ''}</td></tr>`;
+      return `<tr><td class="l">${st.ad}</td><td>${k}/${m}</td><td>${deger ? `<span class="val">%${pct(k / m)}</span>` : '%' + pct(k / m)}</td><td>${od ? (Date.parse(it.ev.d) > Date.now() ? `<button type="button" class="addbtn${kSecili(it.id, st.pk, st.n) ? ' sec' : ''}" data-pick="${esc(it.id)}|${esc(st.pk)}|${esc(st.n)}|${od}" title="Kupona ekle">${odd(od)}</button>` : odd(od)) : '–'}</td><td>${imp != null ? '%' + pct(imp) : '–'}</td><td class="${imp == null ? '' : cls((k / m - imp) * 100)}">${imp != null ? ((k / m - imp) >= 0 ? '+' : '−') + Math.abs(pct(k / m - imp)) : ''}</td></tr>`;
     }).join('');
     // En sık skorlar ve İY/MS
     const top = (fn) => { const c = new Map(); for (const x of cand) { const k = fn(x.r); if (k) c.set(k, (c.get(k) || 0) + 1); } return [...c.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k} <b>%${pct(v / n)}</b>`).join(' · '); };
@@ -645,7 +671,10 @@ table.bz tr:last-child td{border-bottom:0}
       const outs = sortOuts(Object.keys(all[pk])).map((n) => {
         const p = pair({ ...it, m: { [pk]: all[pk] }, det: null }, pk, n);
         if (!p) return '';
-        return `<span class="out"><span class="n">${esc(n)}</span><span class="ft">${odd(p.from)} → ${odd(p.to)}</span><span class="p ${cls(p.pct)}">${pctTxt(p.pct)}</span></span>`;
+        const ok = Date.parse(it.ev.d) > Date.now();
+        const sec = ok && kSecili(it.id, pk, n);
+        const tag = ok ? 'button' : 'span';
+        return `<${tag} class="out${sec ? ' sec' : ''}"${ok ? ` type="button" data-pick="${esc(it.id)}|${esc(pk)}|${esc(n)}|${p.to}" title="Kupona ekle"` : ''}><span class="n">${esc(n)}</span><span class="ft">${odd(p.from)} → ${odd(p.to)}</span><span class="p ${cls(p.pct)}">${pctTxt(p.pct)}</span></${tag}>`;
       }).join('');
       return outs ? `<div class="mkt"><h4>${esc(marketName(pk))}</h4><div class="outs">${outs}</div></div>` : '';
     }).join('');
@@ -661,7 +690,8 @@ table.bz tr:last-child td{border-bottom:0}
     const tab = TAB.get(it.id) || 'oran';
     const tabs = DEMO ? '' : `<div class="tabs" role="group"><button type="button" data-tab="oran" aria-pressed="${tab === 'oran'}">Oran hareketleri</button><button type="button" data-tab="benzer" aria-pressed="${tab === 'benzer'}">Benzer oranlı maçlar</button></div>`;
     if (tab === 'benzer') return tabs + benzerHtml(it);
-    return `${tabs}<p>${info}</p>${btn}${parts || '<p>Bu maçta gösterilecek oran yok.</p>'}`;
+    const ipucu = Date.parse(it.ev.d) > Date.now() ? '<p>Bir orana dokununca sanal kupona eklenir.</p>' : '';
+    return `${tabs}<p>${info}</p>${ipucu}${btn}${parts || '<p>Bu maçta gösterilecek oran yok.</p>'}`;
   }
 
   function fillSelect(sel, opts, value) {
@@ -932,6 +962,106 @@ table.bz tr:last-child td{border-bottom:0}
     btn.disabled = false; btn.textContent = 'Şimdi güncelle';
   });
 
+  // ---------- Sanal kupon ----------
+  const K = Object.assign({ aktif: [], kuponlar: [], misli: 10, bildirilen: {} }, LS.get('oh2.kupon', {}));
+  const kKaydet = () => LS.set('oh2.kupon', K);
+  const kSecili = (id, pk, n) => K.aktif.some((x) => x.id === id && x.pk === pk && x.n === n);
+  const outName = (pk, n) => { const nm = marketName(pk); return pk === '1_1_' ? `MS ${n}` : `${nm}: ${n}`; };
+  function kEkle(id, pk, n, o) {
+    const ev = MAIN.events[id];
+    if (!ev) return;
+    const i = K.aktif.findIndex((x) => x.id === id);
+    if (i >= 0 && K.aktif[i].pk === pk && K.aktif[i].n === n) { K.aktif.splice(i, 1); toast('Kupondan çıkarıldı.'); }
+    else {
+      const sel = { id, pk, n, o: Number(o), ad: outName(pk, n), h: ev.h, a: ev.a, d: ev.d, ln: ev.ln, mbc: ev.mbc || 1, tur: ui.type };
+      if (i >= 0) { K.aktif[i] = sel; toast('Bu maçtaki seçimin değiştirildi.'); } else { K.aktif.push(sel); toast(`Kupona eklendi: ${ev.h} – ${ev.a}, ${sel.ad} (${odd(sel.o)})`); }
+    }
+    kKaydet(); kCiz(); render();
+  }
+  const kToplam = (sel) => sel.reduce((m, x) => m * x.o, 1);
+  function kSonuc(sel) {
+    // Maçın skoru: ana dosya, yoksa yüklenmiş arşiv günü
+    const ev = (MAIN && MAIN.events[sel.id]) || (ARCH[dayKey(Date.parse(sel.d))] && ARCH[dayKey(Date.parse(sel.d))].events[sel.id]);
+    const s = ev && ev.s;
+    if (!s) return { durum: Date.parse(sel.d) > Date.now() ? 'bekliyor' : 'sonuc-yok', s: null };
+    const t = tuttu(s, sel.pk, sel.n);
+    return { durum: t == null ? 'bilinmiyor' : t ? 'tuttu' : 'yatti', s };
+  }
+  async function kArsivYukle() {
+    const gunler = new Set();
+    for (const k of K.kuponlar) for (const x of k.sel) { const d = Date.parse(x.d); if (d < Date.now() - 30 * 3600e3 && !(MAIN && MAIN.events[x.id] && MAIN.events[x.id].s)) gunler.add(dayKey(d)); }
+    await Promise.all([...gunler].filter((g) => INDEX && INDEX.gunler && INDEX.gunler[g]).map((g) => ensureArch(g)));
+  }
+  function kDurum(k) {
+    const r = k.sel.map(kSonuc);
+    if (r.some((x) => x.durum === 'yatti')) return { d: 'Kaybetti', c: 'st-l', r };
+    if (r.every((x) => x.durum === 'tuttu')) return { d: 'Kazandı', c: 'st-w', r };
+    return { d: 'Bekliyor', c: 'st-p', r };
+  }
+  function kCiz() {
+    const n = K.aktif.length;
+    $('#kbar').hidden = !n && !K.kuponlar.length;
+    $('#kbarN').textContent = n;
+    $('#kbarO').textContent = n ? 'Oran ' + odd(kToplam(K.aktif)) : 'Kuponlarım';
+    if ($('#kSheet').hidden) return;
+    const mbs = Math.max(1, ...K.aktif.map((x) => x.mbc || 1));
+    $('#kAktif').innerHTML = n ? `${K.aktif.map((x, i) => `<div class="ksel"><div>${esc(x.h)} – ${esc(x.a)}<small>${esc(when(x.d))} · ${esc(x.ln || '')}</small><small><b>${esc(x.ad)}</b></small></div><b class="odds">${odd(x.o)}</b><button class="kx" type="button" data-ksil="${i}" aria-label="Çıkar">×</button></div>`).join('')}
+      <div class="ksel" style="grid-template-columns:1fr auto"><span>Toplam oran</span><b class="odds">${odd(kToplam(K.aktif))}</b></div>
+      <label class="field"><span class="lbl">Misli (sanal TL)</span><input id="kMisli" type="number" min="1" step="1" value="${K.misli}" inputmode="numeric"></label>
+      <p>Olası kazanç: <b>${nf2.format(kToplam(K.aktif) * K.misli)} TL</b>${n < mbs ? ` · <span class="miss">Bu kuponda MBS ${mbs}; iddaa'da en az ${mbs} maç gerekir.</span>` : ''}</p>
+      <div class="actions"><button class="btn primary" id="kOyna" type="button">Kuponu kaydet</button><button class="btn" id="kTemizle" type="button">Temizle</button></div>`
+      : '<p>Kupon boş. Maç detayında bir orana dokunarak seçim ekle.</p>';
+    let oyn = 0, kaz = 0, kay = 0, yat = 0, ger = 0;
+    const kartlar = K.kuponlar.slice().reverse().map((k) => {
+      const st = kDurum(k);
+      oyn++; yat += k.misli;
+      if (st.d === 'Kazandı') { kaz++; ger += k.misli * k.oran; } else if (st.d === 'Kaybetti') kay++;
+      const satirlar = k.sel.map((x, i) => { const r = st.r[i]; const ik = r.durum === 'tuttu' ? '<span class="hit">✓</span>' : r.durum === 'yatti' ? '<span class="miss">✗</span>' : '⏳'; return `<div>${ik} ${esc(x.h)} – ${esc(x.a)} · <b>${esc(x.ad)}</b> ${odd(x.o)}${r.s ? ` <span class="res">${r.s[0]}-${r.s[1]}${r.s[2] != null ? ` (${r.s[2]}-${r.s[3]})` : ''}</span>` : ''}</div>`; }).join('');
+      return `<div class="kcard"><div class="hd"><span>${esc(when(k.t))} · ${k.sel.length} maç · oran ${odd(k.oran)}</span><span class="${st.c}">${st.d}${st.d === 'Kazandı' ? ' +' + nf2.format(k.misli * k.oran) + ' TL' : ''}</span></div><div style="font-size:13px;display:grid;gap:2px">${satirlar}</div><div style="display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted)"><span>Misli ${k.misli} TL · olası ${nf2.format(k.misli * k.oran)} TL</span><button class="kx" style="font-size:12.5px" type="button" data-kkupsil="${k.id}">Sil</button></div></div>`;
+    }).join('');
+    const net = ger - yat;
+    $('#kStat').innerHTML = oyn ? `<span>Kupon <b>${oyn}</b></span><span>Kazanan <b>${kaz}</b></span><span>Kaybeden <b>${kay}</b></span><span>Yatırılan <b>${nf2.format(yat)} TL</b></span><span>Net <b class="${net >= 0 ? 'hit' : 'miss'}">${net >= 0 ? '+' : '−'}${nf2.format(Math.abs(net))} TL</b></span>` : '';
+    $('#kListe').innerHTML = kartlar || '<p>Henüz kayıtlı kupon yok.</p>';
+  }
+  // Sonuçlanan kuponları bir kez haber ver
+  function kBildir() {
+    for (const k of K.kuponlar) {
+      const st = kDurum(k).d;
+      if (st !== 'Bekliyor' && K.bildirilen[k.id] !== st) {
+        K.bildirilen[k.id] = st; kKaydet();
+        toast(st === 'Kazandı' ? `Kuponun kazandı! ${k.sel.length} maç, oran ${odd(k.oran)}: +${nf2.format(k.misli * k.oran)} TL` : `Kuponun kaybetti (${k.sel.length} maç, oran ${odd(k.oran)}).`);
+        break;
+      }
+    }
+  }
+  async function kGuncelle() { await kArsivYukle(); kBildir(); kCiz(); }
+  function kAc() { $('#kBg').hidden = false; $('#kSheet').hidden = false; kArsivYukle().then(kCiz); kCiz(); }
+  function kKapat() { $('#kBg').hidden = true; $('#kSheet').hidden = true; }
+  $('#kbar').addEventListener('click', kAc);
+  $('#kClose').addEventListener('click', kKapat);
+  $('#kBg').addEventListener('click', kKapat);
+  $('#kSheet').addEventListener('input', (e) => { if (e.target.id === 'kMisli') { K.misli = Math.max(1, Number(e.target.value) || 1); kKaydet(); const p = e.target.closest('.sheet-in').querySelector('#kAktif p b'); if (p) p.textContent = nf2.format(kToplam(K.aktif) * K.misli) + ' TL'; } });
+  $('#kSheet').addEventListener('click', (e) => {
+    const t = e.target;
+    if (t.closest('[data-ksil]')) { K.aktif.splice(Number(t.closest('[data-ksil]').dataset.ksil), 1); kKaydet(); kCiz(); render(); }
+    else if (t.id === 'kTemizle') { K.aktif = []; kKaydet(); kCiz(); render(); }
+    else if (t.id === 'kOyna') {
+      const gecmis = K.aktif.filter((x) => Date.parse(x.d) <= Date.now());
+      if (gecmis.length) { toast('Başlamış maç kupona eklenemez: ' + gecmis.map((x) => x.h).join(', ')); return; }
+      K.kuponlar.push({ id: 'k' + Date.now(), t: new Date().toISOString(), misli: K.misli, oran: Math.round(kToplam(K.aktif) * 100) / 100, sel: K.aktif.slice() });
+      K.aktif = []; kKaydet(); kCiz(); render(); toast('Kupon kaydedildi. Maçlar bitince sonucu burada görürsün.');
+    } else if (t.closest('[data-kkupsil]')) {
+      const id = t.closest('[data-kkupsil]').dataset.kkupsil;
+      K.kuponlar = K.kuponlar.filter((k) => k.id !== id); kKaydet(); kCiz();
+    }
+  });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pick]'); if (!b) return;
+    e.stopPropagation();
+    const [id, pk, n, o] = b.dataset.pick.split('|');
+    kEkle(id, pk, n, o);
+  }, true);
+
   // ---------- Örnek veri ----------
   function makeDemo() {
     let seed = 20261229;
@@ -975,7 +1105,8 @@ table.bz tr:last-child td{border-bottom:0}
     await loadMain(true);
     await loadIndex();
     render();
-    setInterval(async () => { if (document.visibilityState === 'visible' && !DEMO) { if (await loadMain(true)) { await loadIndex(); render(); } } }, 5 * 60e3);
+    kGuncelle();
+    setInterval(async () => { if (document.visibilityState === 'visible' && !DEMO) { if (await loadMain(true)) { await loadIndex(); render(); kGuncelle(); } } }, 5 * 60e3);
     document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && !DEMO) { if (await loadMain(true)) render(); } });
   })();
 })();
