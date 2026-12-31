@@ -57,6 +57,11 @@ jobs:
           ZORLA: ${{ inputs.benzer }}
         run: node scripts/benzer-gecmis.mjs
 
+      # Takım modeli, yöntem testi ve hareket testi verisi (birkaç saniye sürer)
+      - name: Model
+        continue-on-error: true
+        run: node scripts/model.mjs
+
       - name: Kaydet
         working-directory: veri
         run: |
